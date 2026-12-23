@@ -176,7 +176,7 @@ func (p *pemformat) perluSpasi(prev token.Token, cur token.Token) bool {
 		// Panggilan fungsi dan pengelompokan ditulis rapat, tetapi
 		// setelah kata kunci tetap ada spasi.
 		switch prev.Type {
-		case token.IDENT, token.RPAREN, token.RBRACKET:
+		case token.IDENT, token.RPAREN, token.RBRACKET, token.FUNGSI:
 			return false
 		}
 		return true

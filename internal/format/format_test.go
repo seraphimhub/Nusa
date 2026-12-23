@@ -44,6 +44,15 @@ func TestFormatPanggilanFungsiRapat(t *testing.T) {
 	}
 }
 
+func TestFormatFungsiAnonimRapat(t *testing.T) {
+	hasil := format.Format("buat f = fungsi (x) { kembali x }\n")
+
+	ingin := "buat f = fungsi(x) { kembali x }\n"
+	if hasil != ingin {
+		t.Errorf("hasil:\n%q\ningin:\n%q", hasil, ingin)
+	}
+}
+
 func TestFormatKomentarDipertahankan(t *testing.T) {
 	sumber := "# komentar awal\ntulis 1 # komentar akhir\n"
 	hasil := format.Format(sumber)
