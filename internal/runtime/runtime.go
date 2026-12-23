@@ -593,6 +593,14 @@ func (r *Runtime) eval(node ast.Node, env *Environment) Object {
 		}
 		env.Set(n.Name.Value, fn)
 
+	case *ast.FunctionLiteral:
+		return &FunctionObject{
+			Params:     n.Params,
+			Body:       n.Body,
+			Env:        env,
+			ReturnType: n.ReturnType,
+		}
+
 	case *ast.CallStatement:
 		result := r.evalCallExpression(n.CallExpr, env)
 		if isError(result) {

@@ -108,6 +108,7 @@ func New(tokens []token.Token) *Parser {
 	p.registerPrefix(token.MEMBACA, p.parseInputExpression)
 	p.registerPrefix(token.LBRACKET, p.parseListLiteral)
 	p.registerPrefix(token.PETA, p.parsePetaLiteral)
+	p.registerPrefix(token.FUNGSI, p.parseFunctionLiteral)
 
 	p.infixParseFns = make(map[token.TokenType]infixParseFn)
 	p.registerInfix(token.PLUS, p.parseInfixExpression)
@@ -563,6 +564,36 @@ func (p *Parser) parseFunctionStatement() *ast.FunctionStatement {
 	}
 
 	return stmt
+}
+
+// parseFunctionLiteral membaca fungsi anonim: fungsi(a, b) { ... }.
+// Fungsi bernama tetap ditangani parseFunctionStatement di tingkat statement.
+func (p *Parser) parseFunctionLiteral() ast.Expression {
+	lit := &ast.FunctionLiteral{Token: p.curToken}
+
+	if !p.expectPeek(token.LPAREN) {
+		return nil
+	}
+
+	lit.Params = p.parseFunctionParams()
+	p.nextToken()
+
+	if p.curToken.Type == token.TITIK_DUA {
+		returnType, ok := p.parseTypeHint()
+		if !ok {
+			return nil
+		}
+		lit.ReturnType = returnType
+		p.nextToken()
+	}
+
+	if p.curToken.Type == token.LBRACE {
+		lit.Body = p.parseBlockStatement()
+	} else {
+		lit.Body = p.singleStatementBlock()
+	}
+
+	return lit
 }
 
 func (p *Parser) parseFunctionParams() []*ast.Param {

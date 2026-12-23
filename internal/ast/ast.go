@@ -45,6 +45,8 @@ func TokenOf(node Node) token.Token {
 		return n.Token
 	case *FunctionStatement:
 		return n.Token
+	case *FunctionLiteral:
+		return n.Token
 	case *CallStatement:
 		return n.Token
 	case *ReturnStatement:
@@ -304,6 +306,36 @@ func (fs *FunctionStatement) String() string {
 	}
 	out.WriteString(" ")
 	out.WriteString(fs.Body.String())
+	return out.String()
+}
+
+// FunctionLiteral adalah fungsi anonim yang dipakai sebagai nilai, misalnya
+// `buat tambah = fungsi(a, b) { kembali a + b }`.
+type FunctionLiteral struct {
+	Token      token.Token // token.FUNGSI
+	Params     []*Param
+	Body       *BlockStatement
+	ReturnType string
+}
+
+func (fl *FunctionLiteral) expressionNode()      {}
+func (fl *FunctionLiteral) TokenLiteral() string { return fl.Token.Literal }
+func (fl *FunctionLiteral) String() string {
+	var out bytes.Buffer
+	out.WriteString("fungsi(")
+	params := make([]string, len(fl.Params))
+	for i, p := range fl.Params {
+		params[i] = p.String()
+	}
+	out.WriteString(strings.Join(params, ", "))
+	out.WriteString(")")
+	if fl.ReturnType != "" {
+		out.WriteString(": " + fl.ReturnType)
+	}
+	out.WriteString(" ")
+	if fl.Body != nil {
+		out.WriteString(fl.Body.String())
+	}
 	return out.String()
 }
 

@@ -384,6 +384,16 @@ func (p *Pemeriksa) periksaEkspresi(l *lingkup, e ast.Expression) {
 		default:
 			p.periksaEkspresi(l, n.Target)
 		}
+
+	case *ast.FunctionLiteral:
+		inner := baruLingkup(l)
+		for _, param := range n.Params {
+			inner.nama[param.Name.Value] = true
+			inner.token[param.Name.Value] = param.Name.Token
+		}
+		p.periksaBlok(inner, blokStatements(n.Body))
+		p.laporTakTerpakai(inner)
+		p.laporParameterTakTerpakai(inner, n.Params)
 	}
 }
 

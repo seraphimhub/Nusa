@@ -590,6 +590,24 @@ benar
 3`)
 }
 
+func TestFunctionLiteral(t *testing.T) {
+	expectOutput(t, `
+buat tambah = fungsi(a, b) { kembali a + b }
+tulis tambah(2, 3)
+
+buat buatPenambah = fungsi(n) {
+    kembali fungsi(x) { kembali x + n }
+}
+buat tambahLima = buatPenambah(5)
+tulis tambahLima(10)
+
+buat terapkan = fungsi(f, nilai) { kembali f(nilai) }
+tulis terapkan(fungsi(x) { kembali x * x }, 6)
+`, `5
+15
+36`)
+}
+
 func TestTextBuiltins(t *testing.T) {
 	expectOutput(t, `
 tulis ganti("a-b-c", "-", "+")
