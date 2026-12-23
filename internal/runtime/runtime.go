@@ -541,10 +541,11 @@ func (r *Runtime) Global(name string) (Object, bool) {
 	return obj, ok
 }
 
-// SetGlobal menyuntik nilai ke lingkup global runtime.
+// SetGlobal menyuntik nilai ke lingkup global runtime. Nama yang sudah
+// dideklarasikan sebagai konstanta tidak ditimpa.
 func (r *Runtime) SetGlobal(name string, obj Object) {
 	env := r.env
-	if env == nil {
+	if env == nil || env.FindConst(name) {
 		return
 	}
 	env.store[name] = obj

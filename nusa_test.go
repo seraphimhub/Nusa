@@ -309,6 +309,33 @@ func TestExecuteContextTimeout(t *testing.T) {
 	}
 }
 
+func TestSetGlobalTidakMenimpaKonstanta(t *testing.T) {
+	var out bytes.Buffer
+	rt := nusa.NewRuntime(&out, nil)
+
+	deklarasi, err := nusa.Compile(`tetap VERSI = "asli"`)
+	if err != nil {
+		t.Fatalf("Compile deklarasi: %v", err)
+	}
+	if err := rt.Execute(deklarasi); err != nil {
+		t.Fatalf("Execute deklarasi: %v", err)
+	}
+
+	rt.SetGlobal("VERSI", nusa.Text("dari host"))
+
+	pakai, err := nusa.Compile(`tulis VERSI`)
+	if err != nil {
+		t.Fatalf("Compile pakai: %v", err)
+	}
+	if err := rt.Execute(pakai); err != nil {
+		t.Fatalf("Execute pakai: %v", err)
+	}
+
+	if got := out.String(); got != "asli\n" {
+		t.Errorf("keluaran = %q, ingin %q", got, "asli\n")
+	}
+}
+
 func TestModulBerbagiBatasEksekusi(t *testing.T) {
 	dir := t.TempDir()
 	berat := "buat i = 0\nselama i < 100000 {\n    i += 1\n}\nfungsi hasil() { kembali i }\n"
