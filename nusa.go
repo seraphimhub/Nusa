@@ -25,6 +25,7 @@
 package nusa
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -88,12 +89,24 @@ type Limits struct {
 	MaxDepth int
 	// MaxSteps membatasi jumlah node yang dievaluasi.
 	MaxSteps int64
+	// MaxStringLen membatasi panjang teks dalam byte.
+	MaxStringLen int
+	// MaxListLen membatasi jumlah elemen daftar.
+	MaxListLen int
+	// MaxMapLen membatasi jumlah entri peta.
+	MaxMapLen int
 }
 
 // DefaultLimits mengembalikan batas bawaan yang dipakai runtime.
 func DefaultLimits() Limits {
 	l := runtime.DefaultLimits()
-	return Limits{MaxDepth: l.MaxDepth, MaxSteps: l.MaxSteps}
+	return Limits{
+		MaxDepth:     l.MaxDepth,
+		MaxSteps:     l.MaxSteps,
+		MaxStringLen: l.MaxStringLen,
+		MaxListLen:   l.MaxListLen,
+		MaxMapLen:    l.MaxMapLen,
+	}
 }
 
 // Error adalah galat runtime Nusa beserta posisi sumbernya.
@@ -213,7 +226,13 @@ func (r *Runtime) Global(name string) (Value, bool) {
 
 // SetLimits mengganti batas eksekusi runtime.
 func (r *Runtime) SetLimits(limits Limits) {
-	r.rt.SetLimits(runtime.Limits{MaxDepth: limits.MaxDepth, MaxSteps: limits.MaxSteps})
+	r.rt.SetLimits(runtime.Limits{
+		MaxDepth:     limits.MaxDepth,
+		MaxSteps:     limits.MaxSteps,
+		MaxStringLen: limits.MaxStringLen,
+		MaxListLen:   limits.MaxListLen,
+		MaxMapLen:    limits.MaxMapLen,
+	})
 }
 
 // SetPromptWriter memisahkan stream prompt "> " dari stream keluaran
@@ -238,11 +257,17 @@ func (r *Runtime) EnableModules(dir string) {
 // Execute menjalankan program dan mengembalikan galat bila eksekusi gagal.
 // Keluaran program ditulis ke stream yang diberikan saat runtime dibuat.
 func (r *Runtime) Execute(program *Program) error {
+	return r.ExecuteContext(context.Background(), program)
+}
+
+// ExecuteContext seperti Execute, tetapi eksekusi dihentikan saat konteks
+// selesai, misalnya karena timeout atau pembatalan dari host.
+func (r *Runtime) ExecuteContext(ctx context.Context, program *Program) error {
 	if program == nil {
 		return fmt.Errorf("program Nusa kosong")
 	}
 
-	hasil := r.rt.Execute(program.ast)
+	hasil := r.rt.ExecuteContext(ctx, program.ast)
 	if hasil == nil {
 		return nil
 	}

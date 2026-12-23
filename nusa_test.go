@@ -2,10 +2,12 @@ package nusa_test
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/seraphimhub/Nusa"
 )
@@ -219,6 +221,91 @@ func TestModulDapatDiimpor(t *testing.T) {
 	got := keluar.String()
 	if got != want && got != "Halo Dunia\n" {
 		t.Errorf("keluaran = %q, ingin %q", got, "Halo Dunia\n")
+	}
+}
+
+func TestBatasUkuranNilai(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+		limits nusa.Limits
+		want   string
+	}{
+		{
+			name:   "rentang raksasa",
+			source: "tulis panjang(rentang(2000000000))",
+			want:   "batas daftar",
+		},
+		{
+			name:   "penggandaan teks",
+			source: "buat s = \"a\"\nulang 40 { s = s + s }\ntulis panjang(s)",
+			want:   "batas ukuran teks",
+		},
+		{
+			name:   "literal daftar",
+			source: "buat d = [1, 2, 3]",
+			limits: nusa.Limits{MaxListLen: 2, MaxStringLen: 100, MaxSteps: 10000},
+			want:   "batas ukuran daftar",
+		},
+		{
+			name:   "literal peta",
+			source: "buat p = peta {\"a\": 1, \"b\": 2, \"c\": 3}",
+			limits: nusa.Limits{MaxMapLen: 2, MaxStringLen: 100, MaxSteps: 10000},
+			want:   "batas ukuran peta",
+		},
+		{
+			name:   "literal teks",
+			source: "buat s = \"abcd\"",
+			limits: nusa.Limits{MaxStringLen: 3, MaxListLen: 10, MaxMapLen: 10, MaxSteps: 10000},
+			want:   "batas ukuran teks",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			program, err := nusa.Compile(test.source)
+			if err != nil {
+				t.Fatalf("Compile: %v", err)
+			}
+
+			rt := nusa.NewRuntime(nil, nil)
+			if test.limits != (nusa.Limits{}) {
+				rt.SetLimits(test.limits)
+			}
+
+			err = rt.Execute(program)
+			if err == nil {
+				t.Fatalf("ingin galat %q, dapat nil", test.want)
+			}
+			if !strings.Contains(err.Error(), test.want) {
+				t.Errorf("galat = %q, ingin mengandung %q", err.Error(), test.want)
+			}
+		})
+	}
+}
+
+func TestExecuteContextTimeout(t *testing.T) {
+	program, err := nusa.Compile("selama benar {\n}\n")
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+
+	rt := nusa.NewRuntime(nil, nil)
+	rt.SetLimits(nusa.Limits{MaxSteps: 0, MaxDepth: 100, MaxStringLen: 1000, MaxListLen: 1000, MaxMapLen: 1000})
+
+	ctx, batal := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer batal()
+
+	start := time.Now()
+	err = rt.ExecuteContext(ctx, program)
+	if err == nil {
+		t.Fatal("ingin galat timeout, dapat nil")
+	}
+	if !strings.Contains(err.Error(), "dibatalkan") {
+		t.Errorf("galat = %q, ingin menyebut pembatalan", err.Error())
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Errorf("eksekusi tidak berhenti cepat: %v", elapsed)
 	}
 }
 

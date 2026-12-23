@@ -68,7 +68,7 @@ func newBuiltins() map[string]*Builtin {
 		newBuiltin("lantai", builtinLantai),
 		newBuiltin("langit", builtinLangit),
 		newBuiltin("mutlak", builtinMutlak),
-		newBuiltin("rentang", builtinRentang),
+		newBuiltinKonteks("rentang", builtinRentang),
 		newBuiltinKonteks("kudiag", builtinKudiag),
 		newBuiltin("dari_json", dariJson),
 		newBuiltin("ke_json", dariJson),
@@ -690,7 +690,7 @@ func builtinMutlak(args ...Object) Object {
 }
 
 // rentang(n), rentang(mulai, selesai[, langkah]) menghasilkan daftar angka.
-func builtinRentang(args ...Object) Object {
+func builtinRentang(r *Runtime, args ...Object) Object {
 	if len(args) < 1 || len(args) > 3 {
 		return builtinError("rentang() membutuhkan 1 sampai 3 argumen, diberikan %d", len(args))
 	}
@@ -719,9 +719,29 @@ func builtinRentang(args ...Object) Object {
 		return builtinError("rentang(): langkah tidak boleh nol")
 	}
 
+	// Hitung perkiraan jumlah elemen sebelum mengalokasikan apa pun.
+	perkiraan := (float64(end) - float64(start)) / float64(step)
+	if perkiraan < 0 {
+		perkiraan = 0
+	}
+	if maks := r.limits.MaxListLen; maks > 0 && perkiraan > float64(maks) {
+		return builtinError("rentang() akan membuat %.0f elemen, melebihi batas daftar %d",
+			perkiraan, maks)
+	}
+
 	elements := []Object{}
-	for i := start; (step > 0 && i < end) || (step < 0 && i > end); i += step {
+	for i := start; (step > 0 && i < end) || (step < 0 && i > end); {
+		if len(elements)%1024 == 0 {
+			if errObj := r.cekKonteks(); errObj != nil {
+				return errObj
+			}
+		}
 		elements = append(elements, &Integer{Value: i})
+		next := i + step
+		if (step > 0 && next <= i) || (step < 0 && next >= i) {
+			return builtinError("rentang(): rentang melewati batas angka")
+		}
+		i = next
 	}
 	return &List{Elements: elements}
 }

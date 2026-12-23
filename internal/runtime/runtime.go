@@ -401,10 +401,20 @@ func (e *Environment) Assign(name string, val Object) bool {
 type Limits struct {
 	MaxDepth int   // kedalaman pemanggilan fungsi, 0 berarti tanpa batas
 	MaxSteps int64 // jumlah node yang dievaluasi, 0 berarti tanpa batas
+	// Batas ukuran nilai yang dihasilkan. Nol berarti tanpa batas.
+	MaxStringLen int // panjang teks dalam byte
+	MaxListLen   int // jumlah elemen daftar
+	MaxMapLen    int // jumlah entri peta
 }
 
 func DefaultLimits() Limits {
-	return Limits{MaxDepth: 1000, MaxSteps: 5_000_000}
+	return Limits{
+		MaxDepth:     1000,
+		MaxSteps:     5_000_000,
+		MaxStringLen: 16 << 20,
+		MaxListLen:   1_000_000,
+		MaxMapLen:    1_000_000,
+	}
 }
 
 // sharedState adalah anggaran yang dipakai bersama oleh runtime induk dan
@@ -731,7 +741,7 @@ func (r *Runtime) eval(node ast.Node, env *Environment) Object {
 		return &Float{Value: n.Value}
 
 	case *ast.StringLiteral:
-		return &String{Value: n.Value}
+		return r.periksaUkuran(&String{Value: n.Value})
 
 	case *ast.BooleanLiteral:
 		return &Boolean{Value: n.Value}
@@ -768,7 +778,7 @@ func (r *Runtime) eval(node ast.Node, env *Environment) Object {
 				return errObj
 			}
 		}
-		return peta
+		return r.periksaUkuran(peta)
 
 	case *ast.ListLiteral:
 		elements := make([]Object, 0, len(n.Elements))
@@ -779,7 +789,7 @@ func (r *Runtime) eval(node ast.Node, env *Environment) Object {
 			}
 			elements = append(elements, val)
 		}
-		return &List{Elements: elements}
+		return r.periksaUkuran(&List{Elements: elements})
 
 	case *ast.IndexExpression:
 		return r.evalIndexExpression(n, env)
@@ -1261,7 +1271,7 @@ func (r *Runtime) evalAssign(ae *ast.AssignExpression, env *Environment) Object 
 		}
 		return value
 	case *ast.IndexExpression:
-		if errObj := writeIndex(container, indexObj, value, indexToken(ae.Target)); errObj != nil {
+		if errObj := r.writeIndex(container, indexObj, value, indexToken(ae.Target)); errObj != nil {
 			return errObj
 		}
 		return value
@@ -1341,7 +1351,7 @@ func readIndex(container Object, indexObj Object, tok token.Token) (Object, *Err
 }
 
 // writeIndex menulis elemen daftar atau entri peta.
-func writeIndex(container Object, indexObj Object, value Object, tok token.Token) *Error {
+func (r *Runtime) writeIndex(container Object, indexObj Object, value Object, tok token.Token) *Error {
 	switch obj := container.(type) {
 	case *List:
 		index, err := resolveIndex(indexObj, len(obj.Elements))
@@ -1349,11 +1359,17 @@ func writeIndex(container Object, indexObj Object, value Object, tok token.Token
 			return newErrorTok(tok, "%s", err.Error())
 		}
 		obj.Elements[index] = value
+		if errObj, ok := r.periksaUkuran(obj).(*Error); ok {
+			return errObj
+		}
 		return nil
 	case *Peta:
 		if errObj := obj.Set(indexObj, value); errObj != nil {
 			errObj.Line = tok.Line
 			errObj.Column = tok.Column
+			return errObj
+		}
+		if errObj, ok := r.periksaUkuran(obj).(*Error); ok {
 			return errObj
 		}
 		return nil
@@ -1461,7 +1477,7 @@ func (r *Runtime) evalInfixExpression(operator string, left Object, right Object
 
 	// Penggabungan teks dengan tipe apa pun.
 	if operator == "+" && (left.Type() == STRING_OBJ || right.Type() == STRING_OBJ) {
-		return &String{Value: left.Inspect() + right.Inspect()}
+		return r.periksaUkuran(&String{Value: left.Inspect() + right.Inspect()})
 	}
 
 	if isNumeric(left) && isNumeric(right) {
@@ -1547,7 +1563,7 @@ func (r *Runtime) evalFloatInfixExpression(operator string, left, right float64,
 func (r *Runtime) evalStringInfixExpression(operator string, left, right string, tok token.Token) Object {
 	switch operator {
 	case "+":
-		return &String{Value: left + right}
+		return r.periksaUkuran(&String{Value: left + right})
 	case "<":
 		return nativeBoolToBooleanObject(left < right)
 	case ">":
@@ -1676,8 +1692,9 @@ func (r *Runtime) evalCallExpression(call *ast.CallExpression, env *Environment)
 		}
 		if errObj, ok := result.(*Error); ok {
 			r.attachTrace(errObj, call.Token)
+			return errObj
 		}
-		return result
+		return r.periksaUkuran(result)
 	case *FunctionObject:
 		name := f.Name
 		if name == "" {
@@ -1807,6 +1824,29 @@ func (r *Runtime) readInput() string {
 }
 
 // --- Helpers ---
+
+// periksaUkuran memastikan nilai hasil tidak melewati batas ukuran runtime.
+func (r *Runtime) periksaUkuran(obj Object) Object {
+	if obj == nil {
+		return nil
+	}
+
+	switch o := obj.(type) {
+	case *String:
+		if maks := r.limits.MaxStringLen; maks > 0 && len(o.Value) > maks {
+			return &Error{Message: fmt.Sprintf("batas ukuran teks terlampaui: %d byte (maksimum %d)", len(o.Value), maks)}
+		}
+	case *List:
+		if maks := r.limits.MaxListLen; maks > 0 && len(o.Elements) > maks {
+			return &Error{Message: fmt.Sprintf("batas ukuran daftar terlampaui: %d elemen (maksimum %d)", len(o.Elements), maks)}
+		}
+	case *Peta:
+		if maks := r.limits.MaxMapLen; maks > 0 && o.Panjang() > maks {
+			return &Error{Message: fmt.Sprintf("batas ukuran peta terlampaui: %d entri (maksimum %d)", o.Panjang(), maks)}
+		}
+	}
+	return obj
+}
 
 // cekKonteks mengembalikan galat bila konteks eksekusi sudah selesai.
 func (r *Runtime) cekKonteks() *Error {
