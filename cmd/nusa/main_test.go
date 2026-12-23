@@ -100,6 +100,30 @@ func TestRunMissingFile(t *testing.T) {
 	}
 }
 
+func TestRunWithLimits(t *testing.T) {
+	putar := writeProgram(t, "putar.nusa", "buat i = 0\nselama benar {\n    i += 1\n}\n")
+	code, output := captureRun(t, "run", "--batas-langkah", "1000", putar)
+	if code != 1 || !strings.Contains(output, "batas eksekusi terlampaui") {
+		t.Errorf("batas langkah: code=%d output=%q", code, output)
+	}
+
+	biasa := writeProgram(t, "biasa.nusa", "tulis 1\n")
+	code, output = captureRun(t, "run", "--batas-kedalaman", "10", biasa)
+	if code != 0 || output != "1\n" {
+		t.Errorf("batas kedalaman: code=%d output=%q", code, output)
+	}
+
+	code, output = captureRun(t, "run", "--batas-langkah", "bukan-angka", biasa)
+	if code != 1 || !strings.Contains(output, "tidak valid") {
+		t.Errorf("nilai salah: code=%d output=%q", code, output)
+	}
+
+	code, _ = captureRun(t, "run", "--batas-langkah", "10")
+	if code != 1 {
+		t.Errorf("tanpa berkas: code=%d", code)
+	}
+}
+
 func TestVersionAndHelp(t *testing.T) {
 	code, output := captureRun(t, "version")
 	if code != 0 || !strings.Contains(output, "Nusa v") {

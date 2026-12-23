@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/seraphimhub/Nusa/internal/lexer"
@@ -31,10 +32,14 @@ func run(args []string) int {
 	switch command {
 	case "run":
 		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, "pakai: nusa run <file.nusa>")
+			fmt.Fprintln(os.Stderr, "pakai: nusa run [--batas-langkah N] [--batas-kedalaman N] <file.nusa>")
 			return 1
 		}
-		return runFile(args[1])
+		filename, limits, ok := parseRunArgs(args[1:])
+		if !ok {
+			return 1
+		}
+		return runFile(filename, limits)
 	case "repl":
 		return runREPL()
 	case "ast":
@@ -68,7 +73,7 @@ func run(args []string) int {
 	default:
 		// Dukungan singkat: nusa program.nusa
 		if strings.HasSuffix(command, ".nusa") {
-			return runFile(command)
+			return runFile(command, runtime.DefaultLimits())
 		}
 		fmt.Fprintf(os.Stderr, "command tidak dikenal: %s\n", command)
 		fmt.Fprintln(os.Stderr, "Gunakan 'nusa help' untuk bantuan")
@@ -85,7 +90,58 @@ func readSource(filename string) (string, bool) {
 	return string(data), true
 }
 
-func runFile(filename string) int {
+// parseRunArgs memisahkan opsi batas eksekusi dari nama berkas.
+func parseRunArgs(args []string) (string, runtime.Limits, bool) {
+	limits := runtime.DefaultLimits()
+	filename := ""
+
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--batas-langkah", "--max-steps":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "opsi", args[i], "membutuhkan angka")
+				return "", limits, false
+			}
+			i++
+			n, err := strconv.ParseInt(args[i], 10, 64)
+			if err != nil || n < 0 {
+				fmt.Fprintf(os.Stderr, "nilai tidak valid untuk %s: %q\n", args[i-1], args[i])
+				return "", limits, false
+			}
+			limits.MaxSteps = n
+		case "--batas-kedalaman", "--max-depth":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "opsi", args[i], "membutuhkan angka")
+				return "", limits, false
+			}
+			i++
+			n, err := strconv.Atoi(args[i])
+			if err != nil || n < 0 {
+				fmt.Fprintf(os.Stderr, "nilai tidak valid untuk %s: %q\n", args[i-1], args[i])
+				return "", limits, false
+			}
+			limits.MaxDepth = n
+		default:
+			if strings.HasPrefix(args[i], "-") {
+				fmt.Fprintln(os.Stderr, "opsi tidak dikenal:", args[i])
+				return "", limits, false
+			}
+			if filename != "" {
+				fmt.Fprintln(os.Stderr, "hanya satu berkas yang bisa dijalankan")
+				return "", limits, false
+			}
+			filename = args[i]
+		}
+	}
+
+	if filename == "" {
+		fmt.Fprintln(os.Stderr, "pakai: nusa run [--batas-langkah N] [--batas-kedalaman N] <file.nusa>")
+		return "", limits, false
+	}
+	return filename, limits, true
+}
+
+func runFile(filename string, limits runtime.Limits) int {
 	source, ok := readSource(filename)
 	if !ok {
 		return 1
@@ -107,6 +163,7 @@ func runFile(filename string) int {
 	}
 
 	rt := newRuntime(filename)
+	rt.SetLimits(limits)
 	result := rt.Execute(program)
 	if result != nil && result.Type() == runtime.ERROR_OBJ {
 		fmt.Fprint(os.Stderr, formatGalat(result.(*runtime.Error), source))
@@ -344,6 +401,8 @@ func printHelp() {
 
 PENGGUNAAN:
   nusa run <file>     Jalankan file .nusa
+  nusa run [--batas-langkah N] [--batas-kedalaman N] <file>
+                      Jalankan dengan batas eksekusi khusus
   nusa <file>         Singkatan untuk 'nusa run <file>'
   nusa repl           Mode interaktif REPL (mendukung input multi-baris)
   nusa cek <file>     Pemeriksaan statis (tipe, variabel tak terdefinisi)
@@ -378,6 +437,7 @@ FITUR BAHASA:
   impor       - Muat modul              (impor "util.nusa")
   uji/cek     - Tulis pengujian         (uji "nama" { cek x == 1 })
   fungsi      - Definisi fungsi         (fungsi nama(a, b) { ... })
+  fungsi anonim - Fungsi sebagai nilai   (buat f = fungsi(x) { kembali x })
   panggil     - Panggil fungsi          (panggil nama(1, 2) atau nama(1, 2))
   kembali     - Return value            (kembali x)
   membaca     - Input dari user         (membaca nama)
