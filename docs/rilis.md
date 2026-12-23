@@ -69,6 +69,7 @@ Selama versi masih `0.y.z`, API dan sintaks bahasa dianggap belum stabil.
 
 | Versi | Tanggal | Catatan |
 | --- | --- | --- |
+| 1.3.0 | 2026-12-23 | API embed publik, fungsi anonim, JSON/HTML, berkas dan lingkungan, opsi CLI, host web contoh |
 | 1.2.0 | 2026-10-20 | Peta, modul, anotasi tipe, `coba`/`tangkap`, `nusa cek`/`fmt`/`uji`, 30 fungsi bawaan, 127 test |
 | 1.1.0 | 2026-10-19 | Daftar, `untuk`, `pilih`, 23 fungsi bawaan, 88 test |
 | 1.0.0 | 2026-07-01 | Rilis stabil pertama |

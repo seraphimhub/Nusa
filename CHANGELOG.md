@@ -6,6 +6,53 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 annotated tag `vX.Y.Z` serta GitHub Release. Prosedur rilis ada di
 [docs/rilis.md](docs/rilis.md).
 
+## [1.3.0] - 2026-12-23
+
+Rilis ini menguatkan Nusa sebagai bahasa yang bisa ditanam di aplikasi Go
+dan dipakai untuk web: API embed publik, fungsi anonim, JSON, HTML escape,
+serta akses berkas dan lingkungan.
+
+### Ditambahkan
+
+- Paket publik `github.com/seraphimhub/Nusa` dengan `Compile`, `CompileFile`,
+  `NewRuntime`, `SetGlobal`, `Global`, `EnableModules`, `SetLimits`,
+  `SetPromptWriter`, tipe `Error`, dan pembuat nilai `Text`, `Number`,
+  `Decimal`, `Bool`, `List`, `Map`.
+- Fungsi anonim `fungsi(x) { ... }` sebagai nilai: bisa disimpan di variabel,
+  dikirim sebagai argumen, dan dikembalikan fungsi lain (closure).
+- Fungsi teks `ganti`, `terdalam`, `potong_kiri`, dan `potong_kanan`.
+- Fungsi JSON `ke_json` dan `urai_json`. `dari_json` tetap tersedia sebagai
+  alias `ke_json`, kini mendukung daftar, teks, angka, logika, dan kosong.
+- Fungsi `html_escape` untuk mengamankan teks pengguna pada markup HTML.
+- Fungsi sistem `baca_env`, `waktu_sekarang`, dan `acak`.
+- Opsi `--batas-langkah`/`--max-steps` dan `--batas-kedalaman`/`--max-depth`
+  pada `nusa run`.
+- Variabel global `argumen` berisi argumen baris perintah setelah nama berkas.
+- Opsi `--global nama` (atau `-g`) pada `nusa cek` untuk variabel yang
+  disuntik host, misalnya template web.
+- Contoh `cmd/hostweb` beserta template `examples/web/halaman.nusa` dan
+  `examples/web/api.nusa`.
+- Contoh `examples/fungsi_anonim.nusa` dan `examples/argumen.nusa`.
+- Uji render template host web dan uji fungsi baru.
+
+### Diubah
+
+- `SetPromptWriter` pada runtime kini benar-benar memisahkan prompt `> `
+  dari keluaran program.
+- Pemformat menulis fungsi anonim rapat: `fungsi(x)`.
+- Nomor versi CLI dan referensi dokumentasi menjadi `1.3.0`.
+
+### Diperbaiki
+
+- Build paket publik gagal karena mengakses field runtime yang tidak
+  tersedia dari luar paket.
+- Contoh host web memakai `nusa.Environment` yang tidak ada; kini hanya
+  memakai API publik.
+- `tulis_file` tidak lagi diam saat penulisan berkas gagal.
+- `ke_json` pada peta kini menghasilkan objek JSON sungguhan, bukan `{}`.
+- Prompt input tidak lagi ikut tercetak pada keluaran yang dikirim ke
+  pengguna saat `SetPromptWriter` dipakai.
+
 ## [1.2.0] - 2026-10-20
 
 Rilis ini menambah tipe peta, sistem modul, pengetikan opsional, penanganan
@@ -139,6 +186,7 @@ rilis memakai annotated tag dan GitHub Release.
 | [v0.7.1][v071] | Operator perbandingan lengkap (`==`, `!=`, `>=`, `<=`) |
 | [v0.7.2][v072] | Cabang `kalau_tidak` untuk pernyataan `jika` |
 
+[1.3.0]: https://github.com/seraphimhub/Nusa/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/seraphimhub/Nusa/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/seraphimhub/Nusa/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/seraphimhub/Nusa/releases/tag/v1.0.0
