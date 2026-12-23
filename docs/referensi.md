@@ -433,8 +433,8 @@ yang disebutkan.
 | `langit(x)` | angka | pembulatan ke atas |
 | `mutlak(x)` | angka | nilai absolut |
 | `kudiag()` | — | ringkasan status runtime (langkah, kedalaman, variabel aktif) |
-| `ke_json(nilai)` / `dari_json(nilai)` | peta, daftar, teks, angka, logika, kosong | teks JSON |
-| `urai_json(teks)` | teks JSON | nilai Nusa (peta, daftar, teks, angka, desimal, logika, kosong) |
+| `ke_json(nilai)` | semua tipe yang bisa diubah | teks JSON |
+| `urai_json(teks)` / `dari_json(teks)` | teks JSON | nilai Nusa (peta, daftar, teks, angka, desimal, logika, kosong) |
 | `baca_file(path)` | teks | isi berkas |
 | `tulis_file(path, isi)` | teks, teks | `1` bila berhasil, galat bila gagal |
 | `baca_env(nama[, bawaan])` | teks | nilai variabel lingkungan |

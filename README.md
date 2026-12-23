@@ -143,7 +143,7 @@ Contoh lain ada di direktori [`examples/`](examples):
 | Peta | `ada`, `kunci`, `nilai`, `ambil` |
 | Galat | `pesan`, `jejak` |
 | Matematika | `akar`, `pangkat`, `bulat`, `lantai`, `langit`, `mutlak` |
-| Data dan web | `ke_json`, `dari_json`, `urai_json`, `html_escape` |
+| Data dan web | `ke_json`, `urai_json` (alias `dari_json`), `html_escape` |
 | Berkas dan sistem | `baca_file`, `tulis_file`, `baca_env`, `waktu_sekarang`, `acak` |
 | Diagnostik | `kudiag` |
 

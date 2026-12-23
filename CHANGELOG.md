@@ -6,6 +6,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 annotated tag `vX.Y.Z` serta GitHub Release. Prosedur rilis ada di
 [docs/rilis.md](docs/rilis.md).
 
+## [Belum dirilis]
+
+### Diubah
+
+- `dari_json` kini menjadi alias `urai_json` (teks JSON menjadi nilai Nusa).
+  Sebelumnya `dari_json` terdaftar ke fungsi yang sama dengan `ke_json`
+  (nilai Nusa menjadi teks JSON). Kode yang memakai `dari_json` untuk
+  serialisasi harus beralih ke `ke_json`.
+
 ## [1.3.0] - 2026-12-23
 
 Rilis ini menguatkan Nusa sebagai bahasa yang bisa ditanam di aplikasi Go

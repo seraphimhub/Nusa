@@ -641,11 +641,15 @@ tulis data["nama"] + " " + data["umur"] + " " + data["skor"] + " " + data["aktif
 tulis data["nilai"][2]
 tulis tipe(data["kosong"])
 tulis ke_json(peta {"a": 1, "b": [benar, kosong]})
+tulis dari_json("{\"a\": 1}")["a"]
+tulis dari_json("[1, 2]")[1]
 tulis html_escape("<b>Halo & 'Dunia' \"x\"</b>")
 `, `Budi 17 2.5 benar
 3
 kosong
 {"a":1,"b":[true,null]}
+1
+2
 &lt;b&gt;Halo &amp; &#39;Dunia&#39; &quot;x&quot;&lt;/b&gt;`)
 }
 
