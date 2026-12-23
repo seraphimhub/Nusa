@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -1457,6 +1458,38 @@ func resolveIndex(indexObj Object, length int) (int, error) {
 	return idx, nil
 }
 
+// tambahAman, kurangAman, dan kaliAman mendeteksi overflow int64 alih-alih
+// membiarkan nilai berputar diam-diam.
+func tambahAman(a, b int64) (int64, bool) {
+	c := a + b
+	if (b > 0 && c < a) || (b < 0 && c > a) {
+		return 0, false
+	}
+	return c, true
+}
+
+func kurangAman(a, b int64) (int64, bool) {
+	c := a - b
+	if (b < 0 && c < a) || (b > 0 && c > a) {
+		return 0, false
+	}
+	return c, true
+}
+
+func kaliAman(a, b int64) (int64, bool) {
+	if a == 0 || b == 0 {
+		return 0, true
+	}
+	if (a == math.MinInt64 && b == -1) || (b == math.MinInt64 && a == -1) {
+		return 0, false
+	}
+	c := a * b
+	if c/b != a {
+		return 0, false
+	}
+	return c, true
+}
+
 // --- Prefix Expression ---
 
 func (r *Runtime) evalPrefixExpression(operator string, right Object, tok token.Token) Object {
@@ -1484,6 +1517,9 @@ func (r *Runtime) evalBangOperatorExpression(right Object) Object {
 func (r *Runtime) evalMinusPrefixOperatorExpression(right Object, tok token.Token) Object {
 	switch obj := right.(type) {
 	case *Integer:
+		if obj.Value == math.MinInt64 {
+			return newErrorTok(tok, "hasil negasi melebihi jangkauan angka bulat")
+		}
 		return &Integer{Value: -obj.Value}
 	case *Float:
 		return &Float{Value: -obj.Value}
@@ -1568,14 +1604,29 @@ func (r *Runtime) evalInfixExpression(operator string, left Object, right Object
 func (r *Runtime) evalIntegerInfixExpression(operator string, left, right int64, tok token.Token) Object {
 	switch operator {
 	case "+":
-		return &Integer{Value: left + right}
+		hasil, ok := tambahAman(left, right)
+		if !ok {
+			return newErrorTok(tok, "hasil penjumlahan melebihi jangkauan angka bulat")
+		}
+		return &Integer{Value: hasil}
 	case "-":
-		return &Integer{Value: left - right}
+		hasil, ok := kurangAman(left, right)
+		if !ok {
+			return newErrorTok(tok, "hasil pengurangan melebihi jangkauan angka bulat")
+		}
+		return &Integer{Value: hasil}
 	case "*":
-		return &Integer{Value: left * right}
+		hasil, ok := kaliAman(left, right)
+		if !ok {
+			return newErrorTok(tok, "hasil perkalian melebihi jangkauan angka bulat")
+		}
+		return &Integer{Value: hasil}
 	case "/":
 		if right == 0 {
 			return newErrorTok(tok, "pembagian dengan nol")
+		}
+		if left == math.MinInt64 && right == -1 {
+			return newErrorTok(tok, "hasil pembagian melebihi jangkauan angka bulat")
 		}
 		return &Integer{Value: left / right}
 	case "%":

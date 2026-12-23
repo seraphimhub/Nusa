@@ -48,6 +48,45 @@ func executeWithLimits(t *testing.T, source string, limits runtime.Limits) (stri
 	return out.String(), result
 }
 
+func TestOverflowAngkaBulat(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+	}{
+		{"tambah", "tulis 9223372036854775807 + 1"},
+		{"kurang", "buat m = -9223372036854775807 - 1\ntulis m - 1"},
+		{"kali", "tulis 9223372036854775807 * 2"},
+		{"negasi", "buat m = -9223372036854775807 - 1\ntulis -m"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, result := execute(t, test.source)
+			errObj, ok := result.(*runtime.Error)
+			if !ok {
+				t.Fatalf("ingin galat overflow, dapat %T: %v", result, result)
+			}
+			if !strings.Contains(errObj.Message, "melebihi jangkauan") {
+				t.Errorf("pesan = %q, ingin menyebut jangkauan angka", errObj.Message)
+			}
+		})
+	}
+}
+
+func TestJSONAngkaBesar(t *testing.T) {
+	expectOutput(t, `
+tulis urai_json("9223372036854775807") == 9223372036854775807
+`, "benar")
+
+	_, result := execute(t, `tulis urai_json("9223372036854775808")`)
+	errObj, ok := result.(*runtime.Error)
+	if !ok {
+		t.Fatalf("ingin galat angka besar, dapat %T: %v", result, result)
+	}
+	if !strings.Contains(errObj.Message, "di luar jangkauan") {
+		t.Errorf("pesan = %q", errObj.Message)
+	}
+}
+
 func TestCobaTangkap(t *testing.T) {
 	expectOutput(t, `
 fungsi bagi(a, b) {

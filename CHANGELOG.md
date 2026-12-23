@@ -15,6 +15,12 @@ annotated tag `vX.Y.Z` serta GitHub Release. Prosedur rilis ada di
   (nilai Nusa menjadi teks JSON). Kode yang memakai `dari_json` untuk
   serialisasi harus beralih ke `ke_json`.
 
+### Diperbaiki
+
+- Operasi angka bulat (`+`, `-`, `*`, `/`, dan negasi) kini menghasilkan galat
+  saat melewati jangkauan `int64`, bukan berputar diam-diam. `urai_json` juga
+  menolak bilangan bulat JSON yang di luar jangkauan alih-alih membulatkannya.
+
 ## [1.3.0] - 2026-12-23
 
 Rilis ini menguatkan Nusa sebagai bahasa yang bisa ditanam di aplikasi Go

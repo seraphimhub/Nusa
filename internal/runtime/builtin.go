@@ -878,6 +878,11 @@ func jsonKeObjek(data interface{}) (Object, *Error) {
 		if n, err := v.Int64(); err == nil {
 			return &Integer{Value: n}, nil
 		}
+		// Angka tanpa pecahan atau eksponen yang tidak muat di int64
+		// adalah overflow, bukan alasan untuk membulatkan diam-diam.
+		if !strings.ContainsAny(v.String(), ".eE") {
+			return nil, builtinError("urai_json() angka bulat di luar jangkauan: %s", v.String())
+		}
 		f, err := v.Float64()
 		if err != nil {
 			return nil, builtinError("urai_json() angka tidak valid: %v", err)
