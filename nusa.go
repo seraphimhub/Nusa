@@ -243,8 +243,9 @@ func (r *Runtime) SetPromptWriter(w io.Writer) {
 }
 
 // EnableModules mengaktifkan pernyataan `impor` dengan berkas modul dibaca
-// relatif terhadap direktori dir. Modul yang sama hanya dieksekusi satu kali
-// dan hasilnya di-cache antar request.
+// relatif terhadap direktori dir. Modul yang sama hanya dieksekusi sekali
+// selama runtime ini hidup; cache tidak dibagi antar runtime agar nilai
+// global modul tidak bocor dari satu request ke request lain.
 func (r *Runtime) EnableModules(dir string) {
 	if dir == "" {
 		dir = "."

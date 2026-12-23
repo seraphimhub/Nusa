@@ -466,6 +466,31 @@ func TestModulBerbagiBufferMasukan(t *testing.T) {
 	}
 }
 
+func TestCacheModulTidakBocorAntarRuntime(t *testing.T) {
+	dir := t.TempDir()
+	isi := "buat n = 0\nfungsi naik() {\n    n += 1\n    kembali n\n}\n"
+	if err := os.WriteFile(filepath.Join(dir, "penghitung.nusa"), []byte(isi), 0o644); err != nil {
+		t.Fatalf("tulis modul: %v", err)
+	}
+
+	program, err := nusa.Compile("impor \"penghitung.nusa\"\ntulis naik()")
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+
+	for i := 0; i < 2; i++ {
+		var keluar bytes.Buffer
+		rt := nusa.NewRuntime(&keluar, nil)
+		rt.EnableModules(dir)
+		if err := rt.Execute(program); err != nil {
+			t.Fatalf("Execute ke-%d: %v", i+1, err)
+		}
+		if got := keluar.String(); got != "1\n" {
+			t.Errorf("runtime ke-%d: keluaran = %q, ingin %q", i+1, got, "1\n")
+		}
+	}
+}
+
 func TestCompileFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "halo.nusa")
