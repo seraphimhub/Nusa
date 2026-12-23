@@ -735,7 +735,7 @@ func builtinKudiag(r *Runtime, args ...Object) Object {
 	}
 
 	var out strings.Builder
-	fmt.Fprintf(&out, "langkah: %d\n", r.steps)
+	fmt.Fprintf(&out, "langkah: %d\n", r.state.steps)
 	fmt.Fprintf(&out, "kedalaman: %d\n", len(r.stack))
 	fmt.Fprintf(&out, "variabel aktif: %d\n", len(r.env.store))
 

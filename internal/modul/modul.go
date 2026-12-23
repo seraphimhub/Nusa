@@ -28,6 +28,9 @@ type Loader struct {
 	// Out dan In dipakai modul saat dieksekusi.
 	Out io.Writer
 	In  io.Reader
+	// Induk adalah runtime pemanggil. Bila diisi, modul dieksekusi pada
+	// runtime anak yang berbagi batas, anggaran, konteks, dan prompt.
+	Induk *runtime.Runtime
 
 	state *state
 }
@@ -57,6 +60,7 @@ func NewWithState(basis string, out io.Writer, in io.Reader, shared *Loader) *Lo
 	ldr := New(basis, out, in)
 	if shared != nil {
 		ldr.state = shared.state
+		ldr.Induk = shared.Induk
 	}
 	return ldr
 }
@@ -176,9 +180,15 @@ func (l *Loader) muat(kunci string, berkas string) ([]runtime.Symbol, error) {
 	}
 
 	// Modul dijalankan di lingkup globalnya sendiri agar tidak berbagi
-	// variabel dengan berkas pemanggil.
+	// variabel dengan berkas pemanggil, tetapi tetap memakai anggaran dan
+	// stream milik runtime induk bila tersedia.
 	anak := NewWithState(filepath.Dir(berkas), l.Out, l.In, l)
-	rt := runtime.NewWithIO(l.Out, l.In)
+	var rt *runtime.Runtime
+	if l.Induk != nil {
+		rt = l.Induk.NewChild()
+	} else {
+		rt = runtime.NewWithIO(l.Out, l.In)
+	}
 	rt.SetModuleLoader(anak.Import)
 
 	hasil := rt.Execute(program)

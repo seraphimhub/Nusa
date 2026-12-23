@@ -231,6 +231,7 @@ func (r *Runtime) EnableModules(dir string) {
 		dir = "."
 	}
 	loader := modul.New(filepath.Clean(dir), r.rt.Out, r.rt.In)
+	loader.Induk = r.rt
 	r.rt.SetModuleLoader(loader.Import)
 }
 

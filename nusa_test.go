@@ -222,6 +222,88 @@ func TestModulDapatDiimpor(t *testing.T) {
 	}
 }
 
+func TestModulBerbagiBatasEksekusi(t *testing.T) {
+	dir := t.TempDir()
+	berat := "buat i = 0\nselama i < 100000 {\n    i += 1\n}\nfungsi hasil() { kembali i }\n"
+	if err := os.WriteFile(filepath.Join(dir, "berat.nusa"), []byte(berat), 0o644); err != nil {
+		t.Fatalf("tulis modul: %v", err)
+	}
+
+	program, err := nusa.Compile("impor \"berat.nusa\"\ntulis hasil()")
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+
+	rt := nusa.NewRuntime(nil, nil)
+	rt.SetLimits(nusa.Limits{MaxSteps: 100})
+	rt.EnableModules(dir)
+
+	err = rt.Execute(program)
+	if err == nil {
+		t.Fatal("ingin galat batas eksekusi dari modul, dapat nil")
+	}
+	if !strings.Contains(err.Error(), "batas eksekusi") {
+		t.Errorf("galat = %q, ingin menyebut batas eksekusi", err.Error())
+	}
+}
+
+func TestModulBerbagiPrompt(t *testing.T) {
+	dir := t.TempDir()
+	isi := "membaca nama\ntulis \"Halo \" + nama\n"
+	if err := os.WriteFile(filepath.Join(dir, "tanya.nusa"), []byte(isi), 0o644); err != nil {
+		t.Fatalf("tulis modul: %v", err)
+	}
+
+	program, err := nusa.Compile("impor \"tanya.nusa\"")
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+
+	var keluar bytes.Buffer
+	var prompt bytes.Buffer
+	rt := nusa.NewRuntime(&keluar, strings.NewReader("Budi\n"))
+	rt.SetPromptWriter(&prompt)
+	rt.EnableModules(dir)
+
+	if err := rt.Execute(program); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if got := keluar.String(); got != "Halo Budi\n" {
+		t.Errorf("keluaran = %q, ingin %q", got, "Halo Budi\n")
+	}
+	if got := prompt.String(); got != "> " {
+		t.Errorf("prompt = %q, ingin %q", got, "> ")
+	}
+}
+
+func TestModulBerbagiBufferMasukan(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "baca.nusa"), []byte("fungsi baca() {\n    membaca a\n    kembali a\n}\n"), 0o644); err != nil {
+		t.Fatalf("tulis modul: %v", err)
+	}
+
+	program, err := nusa.Compile("impor \"baca.nusa\"\nbuat a = baca()\nmembaca b\ntulis a + \",\" + b")
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+
+	var keluar bytes.Buffer
+	var prompt bytes.Buffer
+	rt := nusa.NewRuntime(&keluar, strings.NewReader("satu\ndua\n"))
+	rt.SetPromptWriter(&prompt)
+	rt.EnableModules(dir)
+
+	if err := rt.Execute(program); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if got := keluar.String(); got != "satu,dua\n" {
+		t.Errorf("keluaran = %q, ingin %q", got, "satu,dua\n")
+	}
+	if got := prompt.String(); got != "> > " {
+		t.Errorf("prompt = %q, ingin %q", got, "> > ")
+	}
+}
+
 func TestCompileFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "halo.nusa")

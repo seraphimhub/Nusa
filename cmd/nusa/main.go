@@ -197,6 +197,7 @@ func newRuntime(mainFile string) *runtime.Runtime {
 		basis = filepath.Dir(mainFile)
 	}
 	loader := modul.New(basis, os.Stdout, os.Stdin)
+	loader.Induk = rt
 	rt.SetModuleLoader(loader.Import)
 
 	return rt

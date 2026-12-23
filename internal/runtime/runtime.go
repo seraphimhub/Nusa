@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -406,16 +407,33 @@ func DefaultLimits() Limits {
 	return Limits{MaxDepth: 1000, MaxSteps: 5_000_000}
 }
 
+// sharedState adalah anggaran yang dipakai bersama oleh runtime induk dan
+// runtime anak (misalnya saat mengeksekusi modul).
+type sharedState struct {
+	steps int64
+	depth int
+}
+
+// inputState menjaga satu bufio.Reader agar buffer masukan tidak hilang saat
+// runtime anak (modul) membaca dari stream yang sama.
+type inputState struct {
+	reader *bufio.Reader
+}
+
 type Runtime struct {
 	env      *Environment
 	Out      io.Writer
 	In       io.Reader
 	prompt   io.Writer
-	reader   *bufio.Reader
+	reader   *inputState
 	builtins map[string]*Builtin
 	limits   Limits
-	steps    int64
-	stack    []Frame
+	state    *sharedState
+	ctx      context.Context
+	// bagianDariInduk menandai runtime anak yang tidak boleh mereset
+	// anggaran bersama saat Execute dipanggil.
+	bagianDariInduk bool
+	stack           []Frame
 	// pemuatModul dipakai untuk memuat modul pada pernyataan 'impor'.
 	pemuatModul ModuleLoader
 	// hasilCek mengumpulkan hasil dari pernyataan 'cek'.
@@ -459,6 +477,9 @@ func NewWithIO(out io.Writer, in io.Reader) *Runtime {
 		In:       in,
 		builtins: newBuiltins(),
 		limits:   DefaultLimits(),
+		state:    &sharedState{},
+		ctx:      context.Background(),
+		reader:   &inputState{},
 	}
 }
 
@@ -471,6 +492,21 @@ func (r *Runtime) SetPromptWriter(w io.Writer) {
 // SetLimits mengganti batas eksekusi runtime.
 func (r *Runtime) SetLimits(limits Limits) {
 	r.limits = limits
+}
+
+// NewChild membuat runtime anak yang berbagi batas, anggaran langkah,
+// kedalaman, konteks, stream, dan prompt dengan runtime ini. Modul yang
+// diimpor memakai runtime anak agar tidak punya anggaran sendiri.
+func (r *Runtime) NewChild() *Runtime {
+	anak := NewWithIO(r.Out, r.In)
+	anak.limits = r.limits
+	anak.state = r.state
+	anak.ctx = r.ctx
+	anak.prompt = r.prompt
+	anak.bagianDariInduk = true
+	anak.stack = append([]Frame(nil), r.stack...)
+	anak.reader = r.reader
+	return anak
 }
 
 // Symbol adalah satu nama yang diekspor modul.
@@ -508,15 +544,32 @@ func (r *Runtime) SetGlobal(name string, obj Object) {
 // dikembalikan sebagai *Error agar pemanggil bisa menentukan exit code.
 // Anggaran langkah direset setiap pemanggilan agar REPL tetap responsif.
 func (r *Runtime) Execute(p *ast.Program) Object {
-	r.steps = 0
-	r.stack = r.stack[:0]
+	return r.ExecuteContext(context.Background(), p)
+}
+
+// ExecuteContext seperti Execute, tetapi eksekusi dibatalkan saat konteks
+// selesai (misalnya karena timeout). Runtime anak yang dieksekusi sebagai
+// bagian modul tidak mereset anggaran bersama.
+func (r *Runtime) ExecuteContext(ctx context.Context, p *ast.Program) Object {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if !r.bagianDariInduk {
+		r.state.steps = 0
+		r.state.depth = 0
+		r.stack = r.stack[:0]
+	}
+	r.ctx = ctx
 	return r.eval(p, r.env)
 }
 
 func (r *Runtime) eval(node ast.Node, env *Environment) Object {
-	r.steps++
-	if r.limits.MaxSteps > 0 && r.steps > r.limits.MaxSteps {
+	r.state.steps++
+	if r.limits.MaxSteps > 0 && r.state.steps > r.limits.MaxSteps {
 		return &Error{Message: fmt.Sprintf("batas eksekusi terlampaui: lebih dari %d langkah; periksa kemungkinan perulangan tak berujung", r.limits.MaxSteps)}
+	}
+	if errObj := r.cekKonteks(); errObj != nil {
+		return errObj
 	}
 
 	if node == nil {
@@ -1651,7 +1704,7 @@ func (r *Runtime) evalCallExpression(call *ast.CallExpression, env *Environment)
 
 		// Batas kedalaman mencegah tumpukan Go meluap pada rekursi tak
 		// berujung, yang jika terjadi membuat proses mati total.
-		if r.limits.MaxDepth > 0 && len(r.stack) >= r.limits.MaxDepth {
+		if r.limits.MaxDepth > 0 && r.state.depth >= r.limits.MaxDepth {
 			return newErrorTok(call.Token, "kedalaman pemanggilan melebihi batas %d pada fungsi '%s'; periksa rekursi tanpa kondisi berhenti",
 				r.limits.MaxDepth, name)
 		}
@@ -1663,12 +1716,14 @@ func (r *Runtime) evalCallExpression(call *ast.CallExpression, env *Environment)
 			enclosed.Set(param.Name.Value, args[i])
 		}
 
+		r.state.depth++
 		r.stack = append(r.stack, Frame{Name: name, Line: call.Token.Line})
 		result := r.eval(f.Body, enclosed)
 		if errObj, ok := result.(*Error); ok {
 			r.attachTrace(errObj, call.Token)
 		}
 		r.stack = r.stack[:len(r.stack)-1]
+		r.state.depth--
 
 		if result != nil && result.Type() == RETURN_OBJ {
 			result = result.(*ReturnValue).Value
@@ -1725,15 +1780,18 @@ func (r *Runtime) evalExpressions(exps []ast.Expression, env *Environment) []Obj
 
 func (r *Runtime) readInput() string {
 	if r.reader == nil {
+		r.reader = &inputState{}
+	}
+	if r.reader.reader == nil {
 		if r.In == nil {
 			r.In = strings.NewReader("")
 		}
 		// Jangan bungkus ulang bufio.Reader agar buffer yang sudah ada
 		// (misalnya dipakai REPL) tidak tertinggal.
 		if buffered, ok := r.In.(*bufio.Reader); ok {
-			r.reader = buffered
+			r.reader.reader = buffered
 		} else {
-			r.reader = bufio.NewReader(r.In)
+			r.reader.reader = bufio.NewReader(r.In)
 		}
 	}
 	if r.prompt != nil {
@@ -1741,7 +1799,7 @@ func (r *Runtime) readInput() string {
 	} else {
 		fmt.Fprint(r.Out, "> ")
 	}
-	line, err := r.reader.ReadString('\n')
+	line, err := r.reader.reader.ReadString('\n')
 	if err != nil && line == "" {
 		return ""
 	}
@@ -1749,6 +1807,19 @@ func (r *Runtime) readInput() string {
 }
 
 // --- Helpers ---
+
+// cekKonteks mengembalikan galat bila konteks eksekusi sudah selesai.
+func (r *Runtime) cekKonteks() *Error {
+	if r.ctx == nil {
+		return nil
+	}
+	select {
+	case <-r.ctx.Done():
+		return &Error{Message: "eksekusi dibatalkan: " + r.ctx.Err().Error()}
+	default:
+		return nil
+	}
+}
 
 func newError(line int, format string, args ...interface{}) *Error {
 	return &Error{Message: fmt.Sprintf(format, args...), Line: line}
