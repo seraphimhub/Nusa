@@ -149,8 +149,8 @@ func Bool(b bool) Value {
 	return Value{obj: &runtime.Boolean{Value: b}}
 }
 
-// List membuat nilai bertipe daftar. Nilai Earned yang tidak diberikan
-// menjadi daftar kosong.
+// List membuat nilai bertipe daftar. Nilai yang tidak diberikan menjadi
+// daftar kosong.
 func List(values ...Value) Value {
 	elems := make([]runtime.Object, 0, len(values))
 	for _, v := range values {
@@ -199,12 +199,12 @@ func NewRuntime(out io.Writer, in io.Reader) *Runtime {
 // sebelum program dijalankan, sehingga program Nusa membacanya seperti
 // variabel biasa. Nama yang bentrok dengan konstanta global diabaikan.
 func (r *Runtime) SetGlobal(name string, value Value) {
-	r.rt.env.store[name] = value.obj
+	r.rt.SetGlobal(name, value.obj)
 }
 
 // Global mengembalikan nilai variabel tingkat atas dengan nama tersebut.
 func (r *Runtime) Global(name string) (Value, bool) {
-	obj, ok := r.rt.env.Get(name)
+	obj, ok := r.rt.Global(name)
 	if !ok {
 		return Value{}, false
 	}
@@ -219,8 +219,8 @@ func (r *Runtime) SetLimits(limits Limits) {
 // SetPromptWriter memisahkan stream prompt "> " dari stream keluaran
 // program. Tanpa pemisahan ini, prompt ikut tercetak di dalam keluaran
 // yang akan dikirim ke pengguna, misalnya halaman HTML.
-// Di versi ini, penanda prompt tidak digunakan (no-op).
 func (r *Runtime) SetPromptWriter(w io.Writer) {
+	r.rt.SetPromptWriter(w)
 }
 
 // EnableModules mengaktifkan pernyataan `impor` dengan berkas modul dibaca
