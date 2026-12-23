@@ -35,11 +35,11 @@ func run(args []string) int {
 			fmt.Fprintln(os.Stderr, "pakai: nusa run [--batas-langkah N] [--batas-kedalaman N] <file.nusa>")
 			return 1
 		}
-		filename, limits, ok := parseRunArgs(args[1:])
+		filename, scriptArgs, limits, ok := parseRunArgs(args[1:])
 		if !ok {
 			return 1
 		}
-		return runFile(filename, limits)
+		return runFile(filename, scriptArgs, limits)
 	case "repl":
 		return runREPL()
 	case "ast":
@@ -73,7 +73,7 @@ func run(args []string) int {
 	default:
 		// Dukungan singkat: nusa program.nusa
 		if strings.HasSuffix(command, ".nusa") {
-			return runFile(command, runtime.DefaultLimits())
+			return runFile(command, nil, runtime.DefaultLimits())
 		}
 		fmt.Fprintf(os.Stderr, "command tidak dikenal: %s\n", command)
 		fmt.Fprintln(os.Stderr, "Gunakan 'nusa help' untuk bantuan")
@@ -90,58 +90,71 @@ func readSource(filename string) (string, bool) {
 	return string(data), true
 }
 
-// parseRunArgs memisahkan opsi batas eksekusi dari nama berkas.
-func parseRunArgs(args []string) (string, runtime.Limits, bool) {
+// parseRunArgs memisahkan opsi batas eksekusi, nama berkas, dan argumen
+// skrip. Semua argumen setelah nama berkas diteruskan apa adanya ke program
+// melalui variabel global 'argumen'.
+func parseRunArgs(args []string) (string, []string, runtime.Limits, bool) {
 	limits := runtime.DefaultLimits()
 	filename := ""
+	var scriptArgs []string
 
 	for i := 0; i < len(args); i++ {
+		if filename != "" {
+			scriptArgs = append(scriptArgs, args[i])
+			continue
+		}
+
 		switch args[i] {
 		case "--batas-langkah", "--max-steps":
 			if i+1 >= len(args) {
 				fmt.Fprintln(os.Stderr, "opsi", args[i], "membutuhkan angka")
-				return "", limits, false
+				return "", nil, limits, false
 			}
 			i++
 			n, err := strconv.ParseInt(args[i], 10, 64)
 			if err != nil || n < 0 {
 				fmt.Fprintf(os.Stderr, "nilai tidak valid untuk %s: %q\n", args[i-1], args[i])
-				return "", limits, false
+				return "", nil, limits, false
 			}
 			limits.MaxSteps = n
 		case "--batas-kedalaman", "--max-depth":
 			if i+1 >= len(args) {
 				fmt.Fprintln(os.Stderr, "opsi", args[i], "membutuhkan angka")
-				return "", limits, false
+				return "", nil, limits, false
 			}
 			i++
 			n, err := strconv.Atoi(args[i])
 			if err != nil || n < 0 {
 				fmt.Fprintf(os.Stderr, "nilai tidak valid untuk %s: %q\n", args[i-1], args[i])
-				return "", limits, false
+				return "", nil, limits, false
 			}
 			limits.MaxDepth = n
 		default:
 			if strings.HasPrefix(args[i], "-") {
 				fmt.Fprintln(os.Stderr, "opsi tidak dikenal:", args[i])
-				return "", limits, false
-			}
-			if filename != "" {
-				fmt.Fprintln(os.Stderr, "hanya satu berkas yang bisa dijalankan")
-				return "", limits, false
+				return "", nil, limits, false
 			}
 			filename = args[i]
 		}
 	}
 
 	if filename == "" {
-		fmt.Fprintln(os.Stderr, "pakai: nusa run [--batas-langkah N] [--batas-kedalaman N] <file.nusa>")
-		return "", limits, false
+		fmt.Fprintln(os.Stderr, "pakai: nusa run [--batas-langkah N] [--batas-kedalaman N] <file.nusa> [argumen...]")
+		return "", nil, limits, false
 	}
-	return filename, limits, true
+	return filename, scriptArgs, limits, true
 }
 
-func runFile(filename string, limits runtime.Limits) int {
+// daftarArgumen mengubah argumen CLI menjadi nilai daftar teks Nusa.
+func daftarArgumen(args []string) *runtime.List {
+	elemen := make([]runtime.Object, len(args))
+	for i, arg := range args {
+		elemen[i] = &runtime.String{Value: arg}
+	}
+	return &runtime.List{Elements: elemen}
+}
+
+func runFile(filename string, scriptArgs []string, limits runtime.Limits) int {
 	source, ok := readSource(filename)
 	if !ok {
 		return 1
@@ -164,6 +177,7 @@ func runFile(filename string, limits runtime.Limits) int {
 
 	rt := newRuntime(filename)
 	rt.SetLimits(limits)
+	rt.SetGlobal("argumen", daftarArgumen(scriptArgs))
 	result := rt.Execute(program)
 	if result != nil && result.Type() == runtime.ERROR_OBJ {
 		fmt.Fprint(os.Stderr, formatGalat(result.(*runtime.Error), source))

@@ -124,6 +124,20 @@ func TestRunWithLimits(t *testing.T) {
 	}
 }
 
+func TestArgumenSkrip(t *testing.T) {
+	path := writeProgram(t, "argumen.nusa", "tulis gabung(argumen, \",\")\n")
+
+	code, output := captureRun(t, "run", path, "satu", "dua")
+	if code != 0 || output != "satu,dua\n" {
+		t.Errorf("argumen: code=%d output=%q", code, output)
+	}
+
+	code, output = captureRun(t, "run", path)
+	if code != 0 || output != "\n" {
+		t.Errorf("tanpa argumen: code=%d output=%q", code, output)
+	}
+}
+
 func TestVersionAndHelp(t *testing.T) {
 	code, output := captureRun(t, "version")
 	if code != 0 || !strings.Contains(output, "Nusa v") {
