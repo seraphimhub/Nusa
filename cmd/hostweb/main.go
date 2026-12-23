@@ -29,8 +29,7 @@ const port = 8080
 // kali di awal lalu dieksekusi ulang untuk setiap request, karena AST Nusa
 // tidak dimutasi saat dievaluasi.
 type template struct {
-	program   *nusa.Program
-	env       *nusa.Environment
+	program *nusa.Program
 }
 
 // muatTemplate membaca dan mengurai berkas template Nusa.
@@ -39,22 +38,18 @@ func muatTemplate(path string) (*template, error) {
 	if err != nil {
 		return nil, fmt.Errorf("gagal memuat template %s: %w", path, err)
 	}
-	return &template{program: program, env: nusa.NewEnvironment()}, nil
+	return &template{program: program}, nil
 }
 
 // render menjalankan template dengan nilai yang diberikan.
 //
 // Setiap request memakai runtime sendiri sehingga variabel per-request tidak
-// bocur ke request lain.
+// bocor ke request lain.
 func (t *template) render(nama string) (string, error) {
 	var keluar strings.Builder
 
 	rt := nusa.NewRuntime(&keluar, nil)
-
-	// Setel environment dengan variabel global 'nama'
-	env := nusa.NewEnvironment()
-	env.store["nama"] = nusa.Text(nama)
-	rt.env = env
+	rt.SetGlobal("nama", nusa.Text(nama))
 
 	if err := rt.Execute(t.program); err != nil {
 		return keluar.String(), err
