@@ -378,6 +378,7 @@ type Runtime struct {
 	env      *Environment
 	Out      io.Writer
 	In       io.Reader
+	prompt   io.Writer
 	reader   *bufio.Reader
 	builtins map[string]*Builtin
 	limits   Limits
@@ -427,6 +428,12 @@ func NewWithIO(out io.Writer, in io.Reader) *Runtime {
 		builtins: newBuiltins(),
 		limits:   DefaultLimits(),
 	}
+}
+
+// SetPromptWriter memisahkan penanda prompt dari stream keluaran program.
+// Bila belum disetel, prompt ditulis ke Out seperti biasa.
+func (r *Runtime) SetPromptWriter(w io.Writer) {
+	r.prompt = w
 }
 
 // SetLimits mengganti batas eksekusi runtime.
@@ -1669,7 +1676,11 @@ func (r *Runtime) readInput() string {
 			r.reader = bufio.NewReader(r.In)
 		}
 	}
-	fmt.Fprint(r.Out, "> ")
+	if r.prompt != nil {
+		fmt.Fprint(r.prompt, "> ")
+	} else {
+		fmt.Fprint(r.Out, "> ")
+	}
 	line, err := r.reader.ReadString('\n')
 	if err != nil && line == "" {
 		return ""
