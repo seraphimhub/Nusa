@@ -4,21 +4,24 @@ Dokumen ini merangkum hasil audit kemampuan bahasa Nusa untuk dipakai
 menulis aplikasi web. Semua poin di bawah diverifikasi dengan menjalankan
 program `.nusa` sungguhan, bukan dengan membaca kode saja.
 
-Ringkas: **Nusa belum siap untuk menulis aplikasi web dari nol.** Bahasa ini
-sudah cukup matang sebagai bahasa skrip, template engine, dan logika bisnis,
-tetapi belum punya operasi I/O maupun jaringan yang menjadi syarat mutlak
-sebuah web.
+Ringkas: **Nusa sudah cukup untuk menulis aplikasi web bersama host Go,
+tetapi belum bisa menjalankan server sendiri.** Operasi berkas, JSON,
+escaping HTML, fungsi anonim, dan akses properti sudah tersedia; yang belum
+ada adalah jaringan, FFI dua arah, dan konkurensi.
 
 ## Yang Sudah Bisa Digunakan
 
 | Kebutuhan web | Status | Bukti |
 | --- | --- | --- |
 | Render HTML | Siap | `gabung(daftar, "")` setelah loop menghasilkan markup utuh |
-| Serialisasi JSON | Siap | Peta + `untuk k, v dalam peta` |
-| Handler sebagai nilai | Siap | Fungsi bisa menjadi argumen (higher-order) |
+| Escape HTML | Siap | `html_escape(teks)` untuk nilai dari pengguna |
+| Serialisasi JSON | Siap | `ke_json(peta)` dan `urai_json(teks)` |
+| Handler sebagai nilai | Siap | Fungsi anonim `fungsi(req) { ... }` dan higher-order |
 | Penanganan error per-request | Siap | `coba`/`tangkap` mengembalikan peta `pesan` |
 | Partial/template terpisah | Siap | `impor "bagian.nusa"`, modul di-cache sekali jalan |
-| Embed dari Go | Siap | `runtime.NewWithIO` + `Execute` tersedia |
+| Embed dari Go | Siap | `nusa.CompileFile` + `nusa.NewRuntime` + `SetGlobal` |
+| Operasi berkas | Siap | `baca_file`, `tulis_file` |
+| Konfigurasi | Siap | `baca_env`, `argumen`, `--batas-langkah`, `--batas-kedalaman` |
 | Performa render | Memadai | 20.000 iterasi loop selesai dalam 0,075 detik |
 
 Contoh render HTML yang berhasil:
@@ -33,28 +36,20 @@ tulis gabung(baris, "")
 
 ## Yang Belum Ada (Blocker)
 
-1. **Operasi berkas.** Tidak ada `baca_file` atau `tulis_file`. Satu-satunya
-   jalan masuk ke berkas adalah `impor`, yang khusus memuat modul `.nusa`.
-2. **Jaringan.** Tidak ada `server`, `dengar`, atau klien HTTP. Tidak ada
+1. **Jaringan.** Tidak ada `server`, `dengar`, atau klien HTTP. Tidak ada
    cara membuka socket, menentukan port, atau menerima request.
-3. **FFI / embedding dua arah.** Go bisa menjalankan Nusa, tetapi Nusa tidak
+2. **FFI / embedding dua arah.** Go bisa menjalankan Nusa, tetapi Nusa tidak
    bisa memanggil Go. Tanpa ini, Nusa tidak bisa menjalankan server HTTP
    sendiri; hanya bisa jadi template yang dijalankan oleh host Go.
-4. **Literal fungsi anonim.** `fungsi(req) { ... }` gagal di-parse. Pola
-   `rute["/"] = fungsi(req) { ... }` tidak bisa ditulis.
-5. **Akses properti objek.** `obj.nama` menghasilkan galat leksikal. Objek
-   hanya bisa diakses lewat `obj["nama"]`.
-6. **Literal dict.** `{ "a": 1 }` gagal di-parse. Peta harus ditulis
+3. **Literal dict.** `{ "a": 1 }` gagal di-parse. Peta harus ditulis
    `peta { "a": 1 }`.
-7. **Pemisah statement `;`.** Setiap statement harus dipisah baris baru.
-8. **Fungsi teks.** Tidak ada `ganti` (replace), `potong_kiri`/`potong_kanan`
-   (trim), atau `terdalam` (contains). Teks harus diolah dengan `cari`,
-   `potong`, `pisah`, dan `gabung`.
-9. **Batas eksekusi tak bisa diatur.** Default 5.000.000 langkah dan
-   kedalaman 1000. API Go punya `SetLimits`, tetapi CLI tidak mengekspos
-   opsi untuk mengubahnya. Program rekursif seperti `fib(30)` terhenti.
-10. **Concurrency.** Tidak ada thread, channel, atau select. Program
-    sekuensial.
+4. **Pemisah statement `;`.** Setiap statement harus dipisah baris baru.
+5. **Concurrency.** Tidak ada thread, channel, atau select. Program
+   sekuensial.
+
+Beberapa blocker lama sudah ditutup: operasi berkas, literal fungsi anonim,
+akses properti `obj.nama`, fungsi teks (`ganti`, `terdalam`, `potong_kiri`,
+`potong_kanan`), JSON, escaping HTML, dan opsi batas eksekusi pada CLI.
 
 ## Jalur yang Direkomendasikan
 
@@ -74,15 +69,15 @@ jaringan ditangani Go yang memang sudah matang untuk itu.
 Kekurangan: validasi input dan routing tetap di Go, sehingga logika
 terbelah dua bahasa.
 
-### Tahap 2 — Tutup gap bahasa yang murah
+Contoh siap pakai: `cmd/hostweb` dengan template `examples/web`. Jalankan
+`go run ./cmd/hostweb` lalu buka <http://localhost:8080/>.
 
-Baru-baru ini yang paling besar hasilnya per usaha:
+### Tahap 2 — Tutup gap bahasa yang murah (sebagian besar sudah selesai)
 
-- Fungsi berkonteks runtime: `baca_file`, `tulis_file`, `waktu_sekarang`,
-  `acak`, `baca_env`.
-- Opsi CLI `--batas-langkah` dan `--batas-kedalaman`.
-- Fungsi teks: `ganti`, `terdalam`, `potong_kiri`, `potong_kanan`.
-- Literal fungsi anonim dan akses properti `obj.nama`.
+Sudah tersedia: `baca_file`, `tulis_file`, `baca_env`, `waktu_sekarang`,
+`acak`, opsi CLI `--batas-langkah`/`--batas-kedalaman`, fungsi teks `ganti`,
+`terdalam`, `potong_kiri`, `potong_kanan`, serta literal fungsi anonim dan
+akses properti `obj.nama`.
 
 ### Tahap 3 — Server bawaan (besar, tapi membuka jalan mandiri)
 

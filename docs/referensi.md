@@ -1,6 +1,6 @@
 # Referensi Bahasa Nusa
 
-Dokumen ini merangkum seluruh sintaks dan perilaku bahasa Nusa versi 1.2.0.
+Dokumen ini merangkum seluruh sintaks dan perilaku bahasa Nusa versi 1.3.0.
 
 ## Daftar Isi
 
@@ -57,7 +57,7 @@ setelah dideklarasikan.
 
 ```nusa
 tetap PI = 3.14
-tetap VERSI = "1.2.0"
+tetap VERSI = "1.3.0"
 
 tulis PI * 2
 ```
@@ -288,6 +288,22 @@ panggil faktorial(5)        # bentuk dengan kata kunci, nilai dibuang
 - Argumen dipanggil dengan **salinan referensi** untuk daftar: mengubah isi
   daftar di dalam fungsi akan terlihat oleh pemanggil.
 
+Fungsi anonim ditulis tanpa nama dan bisa disimpan di variabel, dikirim
+sebagai argumen, atau dikembalikan fungsi lain:
+
+```nusa
+buat tambah = fungsi(a, b) {
+    kembali a + b
+}
+
+buat pengali = fungsi(n) {
+    kembali fungsi(x) { kembali x * n }
+}
+
+tulis tambah(2, 3)        # 5
+tulis pengali(4)(5)       # 20
+```
+
 ## Daftar
 
 ```nusa
@@ -398,6 +414,11 @@ yang disebutkan.
 | `cari(teks, sub)` | teks | indeks karakter pertama, `-1` jika tidak ada |
 | `pisah(teks, pemisah)` | teks | daftar teks |
 | `gabung(daftar[, pemisah])` | daftar, teks | teks gabungan |
+| `ganti(teks, lama, baru)` | teks | teks dengan semua kemunculan diganti |
+| `terdalam(teks, bagian)` | teks | `benar` bila teks memuat bagian |
+| `potong_kiri(teks[, karakter])` | teks | teks tanpa spasi/karakter di awal |
+| `potong_kanan(teks[, karakter])` | teks | teks tanpa spasi/karakter di akhir |
+| `html_escape(teks)` | teks | teks aman untuk HTML |
 | `tambahkan(daftar, nilai)` | daftar, semua tipe | daftar setelah ditambah |
 | `hapus(daftar, indeks)` | daftar, angka | daftar setelah dihapus |
 | `hapus(peta, kunci)` | peta, kunci | peta tanpa kunci tersebut |
@@ -412,6 +433,13 @@ yang disebutkan.
 | `langit(x)` | angka | pembulatan ke atas |
 | `mutlak(x)` | angka | nilai absolut |
 | `kudiag()` | — | ringkasan status runtime (langkah, kedalaman, variabel aktif) |
+| `ke_json(nilai)` / `dari_json(nilai)` | peta, daftar, teks, angka, logika, kosong | teks JSON |
+| `urai_json(teks)` | teks JSON | nilai Nusa (peta, daftar, teks, angka, desimal, logika, kosong) |
+| `baca_file(path)` | teks | isi berkas |
+| `tulis_file(path, isi)` | teks, teks | `1` bila berhasil, galat bila gagal |
+| `baca_env(nama[, bawaan])` | teks | nilai variabel lingkungan |
+| `waktu_sekarang()` | — | detik Unix saat ini (`angka`) |
+| `acak()` / `acak(n)` | — / angka | desimal [0, 1) atau angka [0, n) |
 
 Semua pemanggilan fungsi bawaan memeriksa jumlah dan tipe argumen serta
 menghasilkan galat yang jelas bila tidak sesuai.
@@ -454,9 +482,11 @@ uji "penanganan galat" {
 | Perintah | Kegunaan |
 | --- | --- |
 | `nusa run <file>` | Menjalankan berkas `.nusa` |
+| `nusa run [opsi] <file> [argumen ...]` | Menjalankan dengan batas eksekusi dan argumen skrip |
 | `nusa <file>` | Singkatan dari `nusa run <file>` |
 | `nusa repl` | Mode interaktif |
 | `nusa cek <file ...>` | Pemeriksaan statis: tipe, variabel tak terdefinisi, variabel tak terpakai |
+| `nusa cek --global nama <file ...>` | Pemeriksaan dengan variabel yang disuntik host |
 | `nusa fmt <file ...>` | Memformat kode dan menjaga komentar |
 | `nusa uji [<file ...>]` | Menjalankan blok `uji` pada berkas |
 | `nusa ast <file>` | Menampilkan pohon sintaks |
@@ -466,6 +496,32 @@ uji "penanganan galat" {
 
 `nusa cek` melaporkan temuan berupa galat dan peringatan. Galat membuat exit
 code `1`, sedangkan peringatan saja tetap exit code `0`.
+
+Variabel yang disuntik host lewat API embed bisa didaftarkan agar tidak
+dilaporkan sebagai variabel tak terdefinisi:
+
+```bash
+nusa cek --global nama --global pengguna template.nusa
+```
+
+### Opsi nusa run
+
+| Opsi | Kegunaan |
+| --- | --- |
+| `--batas-langkah N`, `--max-steps N` | Batas jumlah node yang dievaluasi (0 = tanpa batas) |
+| `--batas-kedalaman N`, `--max-depth N` | Batas kedalaman pemanggilan fungsi (0 = tanpa batas) |
+
+Argumen setelah nama berkas diteruskan ke program sebagai daftar teks pada
+variabel global `argumen`:
+
+```bash
+nusa run aplikasi.nusa --mode cepat
+```
+
+```nusa
+tulis panjang(argumen)   # 2
+tulis argumen[0]         # --mode
+```
 
 ### Opsi nusa fmt
 
