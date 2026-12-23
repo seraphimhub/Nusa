@@ -22,21 +22,23 @@ pemrograman sekaligus dipakai untuk skrip kecil sehari-hari.
 - **Perulangan**: `ulang`, `selama`, `untuk ... dari ... sampai ... [langkah]`,
   dan `untuk ... dalam`.
 - **Penanganan galat**: `coba`/`tangkap`, `lempar`, serta jejak pemanggilan.
-- **Fungsi**: parameter, `kembali`, rekursi, dan penutupan (closure) sederhana.
+- **Fungsi**: parameter, `kembali`, rekursi, penutupan (closure), dan fungsi
+  anonim (`fungsi(x) { ... }`) sebagai nilai.
 - **Konstanta**: `tetap` untuk nilai yang tidak boleh diubah.
 - **Anotasi tipe opsional** pada variabel, parameter, dan nilai kembalian.
 - **Modul**: `impor "modul.nusa"` dengan path relatif dan deteksi impor melingkar.
 - **Daftar**: literal `[1, 2, 3]`, indeks termasuk negatif, penugasan elemen.
 - **Peta**: literal `peta { "kunci": nilai }`, iterasi kunci-nilai, dan
   fungsi bawaan `ada`, `kunci`, `nilai`, `ambil`.
-- **30 fungsi bawaan** untuk teks, daftar, peta, galat, konversi, dan matematika.
+- **30+ fungsi bawaan** untuk teks, daftar, peta, galat, konversi, matematika,
+  JSON, HTML, berkas, dan lingkungan.
 - **Operator lengkap**: aritmatika, perbandingan, logika short-circuit,
   serta penugasan gabungan `+= -= *= /= %=`.
 - **REPL interaktif** dengan input multi-baris dan penampilan nilai ekspresi.
 - **Perkakas**: `nusa cek` (pemeriksaan statis), `nusa fmt` (format kode),
   `nusa uji` (penjalur uji), `nusa ast`, dan `nusa token`.
 - **Pesan galat berbahasa Indonesia** dengan nomor baris dan cuplikan sumber.
-- **127 test** dengan 246 kasus (lexer, parser, runtime, CLI, dan fuzz) tanpa
+- **148 test** (lexer, parser, runtime, CLI, host web, dan fuzz) tanpa
   dependensi luar.
 
 ## Instalasi
@@ -60,6 +62,8 @@ go run ./cmd/nusa run examples/halo.nusa
 ```bash
 nusa run examples/fitur.nusa   # jalankan berkas .nusa
 nusa examples/fitur.nusa       # singkatan dari perintah di atas
+nusa run --batas-langkah 100000 --batas-kedalaman 500 examples/fitur.nusa
+nusa run examples/argumen.nusa satu dua   # argumen tersedia di variabel 'argumen'
 nusa repl                      # mode interaktif
 nusa cek examples/tipe.nusa    # pemeriksaan statis
 nusa fmt examples/halo.nusa    # format kode (komentar terjaga)
@@ -119,6 +123,8 @@ Contoh lain ada di direktori [`examples/`](examples):
 | [`teks.nusa`](examples/teks.nusa) | Pengolahan teks |
 | [`faktorial.nusa`](examples/faktorial.nusa) | Rekursi vs iterasi |
 | [`fibonacci.nusa`](examples/fibonacci.nusa) | Fibonacci rekursif dan daftar |
+| [`fungsi_anonim.nusa`](examples/fungsi_anonim.nusa) | Fungsi anonim dan closure |
+| [`argumen.nusa`](examples/argumen.nusa) | Argumen baris perintah |
 | [`pilih.nusa`](examples/pilih.nusa) | Pencocokan nilai dengan `pilih` |
 | [`peta.nusa`](examples/peta.nusa) | Peta dan iterasi kunci-nilai |
 | [`tipe.nusa`](examples/tipe.nusa) | Anotasi tipe pada variabel dan fungsi |
@@ -131,12 +137,14 @@ Contoh lain ada di direktori [`examples/`](examples):
 
 | Kategori | Fungsi |
 | --- | --- |
-| Teks | `panjang`, `potong`, `cari`, `pisah`, `gabung`, `huruf_besar`, `huruf_kecil` |
+| Teks | `panjang`, `potong`, `cari`, `pisah`, `gabung`, `ganti`, `terdalam`, `potong_kiri`, `potong_kanan`, `huruf_besar`, `huruf_kecil` |
 | Konversi | `ke_teks`, `ke_angka`, `ke_desimal`, `tipe` |
 | Daftar | `tambahkan`, `hapus`, `urutkan`, `balik`, `jumlah`, `rentang` |
 | Peta | `ada`, `kunci`, `nilai`, `ambil` |
 | Galat | `pesan`, `jejak` |
 | Matematika | `akar`, `pangkat`, `bulat`, `lantai`, `langit`, `mutlak` |
+| Data dan web | `ke_json`, `dari_json`, `urai_json`, `html_escape` |
+| Berkas dan sistem | `baca_file`, `tulis_file`, `baca_env`, `waktu_sekarang`, `acak` |
 | Diagnostik | `kudiag` |
 
 Daftar fungsi dan operator selengkapnya ada di
@@ -148,6 +156,7 @@ Nusa menyediakan beberapa perintah pendukung di luar `run`:
 
 ```bash
 nusa cek examples/tipe.nusa   # tipe salah, variabel tak terdefinisi, tak terpakai
+nusa cek --global nama examples/web/halaman.nusa  # template dengan variabel dari host
 nusa fmt examples/halo.nusa   # format kode, komentar tetap terjaga
 nusa fmt -w examples/         # rapikan seluruh berkas .nusa di direktori
 nusa fmt --cek examples/      # hanya periksa, exit code 1 bila belum rapi
@@ -160,16 +169,19 @@ code `1`, peringatan saja tetap exit code `0`.
 
 ## Pengembangan Web
 
-Nusa sudah bisa menulis markup, serialisasi JSON, dan menangani error
-per-request, tetapi belum punya operasi berkas maupun jaringan. Untuk memakai
-Nusa dalam web, pola yang paling masuk akal saat ini adalah Go sebagai host
-HTTP dan `.nusa` sebagai bahasa render. Hasil audit lengkap, termasuk daftar
-gap bahasa yang harus ditutup, ada di [docs/web.md](docs/web.md).
+Nusa sudah bisa menulis markup, meng-escape HTML, mengurai dan membuat JSON,
+membaca berkas, serta menangani error per-request, tetapi belum punya operasi
+jaringan. Untuk memakai Nusa dalam web, pola yang paling masuk akal saat ini
+adalah Go sebagai host HTTP dan `.nusa` sebagai bahasa render. Contoh host
+lengkap ada di [`cmd/hostweb`](cmd/hostweb) dengan template di
+[`examples/web`](examples/web). Hasil audit lengkap ada di
+[docs/web.md](docs/web.md).
 
 ## Struktur Proyek
 
 ```
 cmd/nusa/            CLI: run, repl, cek, fmt, uji, ast, token, help, version
+cmd/hostweb/         Contoh host HTTP Go yang merender template Nusa
 internal/token/      Definisi token dan kata kunci
 internal/lexer/      Pengubah teks menjadi token
 internal/ast/        Definisi pohon sintaks abstrak
@@ -221,17 +233,19 @@ go test ./...
 - [x] Pemformatan kode otomatis (`nusa fmt`)
 - [x] Penanganan galat `coba`/`tangkap` dan `lempar`
 - [x] Penulisan pengujian di dalam bahasa (`uji`/`cek`)
+- [x] Fungsi anonim, JSON, HTML escape, dan argumen CLI
 - [ ] Tipe data generik dan tipe union
 - [ ] Pemuat paket dari repositori daring
 
 ## Rilis
 
 Setiap rilis memakai annotated tag `vX.Y.Z` beserta GitHub Release dengan
-catatan dari [CHANGELOG.md](CHANGELOG.md). Versi terbaru: **v1.2.0**
-(2026-10-20). Kebijakan versi dan prosedur rilis ada di [docs/rilis.md](docs/rilis.md).
+catatan dari [CHANGELOG.md](CHANGELOG.md). Versi terbaru: **v1.3.0**
+(2026-12-23). Kebijakan versi dan prosedur rilis ada di [docs/rilis.md](docs/rilis.md).
 
 | Versi | Fokus |
 | --- | --- |
+| [v1.3.0](https://github.com/seraphimhub/Nusa/releases/tag/v1.3.0) | API embed publik, fungsi anonim, JSON/HTML, berkas dan lingkungan, opsi CLI, host web contoh |
 | [v1.2.0](https://github.com/seraphimhub/Nusa/releases/tag/v1.2.0) | Peta, modul, anotasi tipe, `coba`/`tangkap`, `nusa cek`/`fmt`/`uji`, 30 fungsi bawaan, 127 test |
 | [v1.1.0](https://github.com/seraphimhub/Nusa/releases/tag/v1.1.0) | Daftar, `untuk`, `pilih`, 23 fungsi bawaan, 88 test |
 | [v1.0.0](https://github.com/seraphimhub/Nusa/releases/tag/v1.0.0) | Rilis stabil pertama: lexer, parser, evaluator, CLI |
