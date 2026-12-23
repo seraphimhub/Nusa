@@ -56,6 +56,9 @@ type Parser struct {
 	curToken  token.Token
 	peekToken token.Token
 	errors    []string
+	// kedalaman membatasi rekursi parser pada ekspresi dan blok bersarang.
+	kedalaman           int
+	kedalamanDilaporkan bool
 	// pulih menandai bahwa kursor sudah diposisikan ulang oleh
 	// skipToNextStatement sehingga caller tidak boleh menggesernya lagi.
 	pulih bool
@@ -473,6 +476,12 @@ func (p *Parser) parseIfStatement() *ast.IfStatement {
 // --- Block Statement ---
 
 func (p *Parser) parseBlockStatement() *ast.BlockStatement {
+	if !p.masukKedalaman() {
+		p.keluarKedalaman()
+		return &ast.BlockStatement{Token: p.curToken}
+	}
+	defer p.keluarKedalaman()
+
 	block := &ast.BlockStatement{Token: p.curToken}
 	block.Statements = []ast.Statement{}
 
@@ -867,7 +876,39 @@ func (p *Parser) parseExpressionStatement() *ast.ExpressionStatement {
 
 // --- Expression Parsing (Pratt) ---
 
+// maxKedalamanParse membatasi rekursi parser agar ekspresi atau blok yang
+// bersarang sangat dalam tidak menghabiskan tumpukan Go.
+const maxKedalamanParse = 500
+
+// masukKedalaman menaikkan penghitung kedalaman dan melaporkan galat sekali
+// bila batas terlampaui.
+func (p *Parser) masukKedalaman() bool {
+	p.kedalaman++
+	if p.kedalaman > maxKedalamanParse {
+		if !p.kedalamanDilaporkan {
+			p.errors = append(p.errors, fmt.Sprintf(
+				"baris %d: kedalaman sintaks melebihi batas %d",
+				p.curToken.Line, maxKedalamanParse))
+			p.kedalamanDilaporkan = true
+		}
+		return false
+	}
+	return true
+}
+
+func (p *Parser) keluarKedalaman() {
+	if p.kedalaman > 0 {
+		p.kedalaman--
+	}
+}
+
 func (p *Parser) parseExpression(precedence Precedence) ast.Expression {
+	if !p.masukKedalaman() {
+		p.keluarKedalaman()
+		return nil
+	}
+	defer p.keluarKedalaman()
+
 	prefix := p.prefixParseFns[p.curToken.Type]
 	if prefix == nil {
 		p.noPrefixParseFnError(p.curToken.Type)

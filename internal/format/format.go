@@ -19,6 +19,10 @@ import (
 // indentasi adalah jumlah spasi untuk satu tingkat indentasi.
 const indentasi = 2
 
+// maxIndentasiKedalaman membatasi indentasi untuk blok yang sangat dalam
+// agar keluaran tidak membengkak tanpa batas.
+const maxIndentasiKedalaman = 100
+
 // Format memformat sumber Nusa dan mengembalikan hasilnya. Baris terakhir
 // selalu diakhiri newline.
 func Format(source string) string {
@@ -110,7 +114,11 @@ func (p *pemformat) tambahToken(tok token.Token) {
 	}
 
 	if p.baris.Len() == 0 {
-		p.indentBaris = p.kedalaman * indentasi
+		dalam := p.kedalaman
+		if dalam > maxIndentasiKedalaman {
+			dalam = maxIndentasiKedalaman
+		}
+		p.indentBaris = dalam * indentasi
 	} else if p.perluSpasi(p.prev, tok) {
 		p.baris.WriteByte(' ')
 	}

@@ -123,6 +123,9 @@ type Pemeriksa struct {
 	// itu, variabel yang tidak dikenal tidak dilaporkan agar tidak ada
 	// false positive.
 	imporGagal bool
+	// kedalaman membatasi rekursi pemeriksa pada AST yang sangat dalam.
+	kedalaman           int
+	kedalamanDilaporkan bool
 }
 
 // Periksa memeriksa program dan mengembalikan seluruh temuan. Program yang
@@ -170,8 +173,38 @@ func urut(temuan []Temuan) []Temuan {
 	return out
 }
 
+// maxKedalamanCek membatasi rekursi pemeriksa pada AST yang sangat dalam.
+const maxKedalamanCek = 1000
+
+func (p *Pemeriksa) masukKedalaman() bool {
+	p.kedalaman++
+	if p.kedalaman > maxKedalamanCek {
+		if !p.kedalamanDilaporkan {
+			p.temuan = append(p.temuan, Temuan{
+				Severity: Galat,
+				Pesan:    fmt.Sprintf("struktur program terlalu dalam; pemeriksaan dihentikan pada batas %d", maxKedalamanCek),
+			})
+			p.kedalamanDilaporkan = true
+		}
+		return false
+	}
+	return true
+}
+
+func (p *Pemeriksa) keluarKedalaman() {
+	if p.kedalaman > 0 {
+		p.kedalaman--
+	}
+}
+
 // periksaBlok memeriksa daftar pernyataan pada satu lingkup.
 func (p *Pemeriksa) periksaBlok(l *lingkup, statements []ast.Statement) {
+	if !p.masukKedalaman() {
+		p.keluarKedalaman()
+		return
+	}
+	defer p.keluarKedalaman()
+
 	for _, stmt := range statements {
 		p.periksaPernyataan(l, stmt)
 	}
@@ -348,6 +381,12 @@ func blokStatements(b *ast.BlockStatement) []ast.Statement {
 
 // periksaEkspresi memeriksa satu ekspresi dan semua ekspresi turunan.
 func (p *Pemeriksa) periksaEkspresi(l *lingkup, e ast.Expression) {
+	if !p.masukKedalaman() {
+		p.keluarKedalaman()
+		return
+	}
+	defer p.keluarKedalaman()
+
 	switch n := e.(type) {
 	case nil:
 		return

@@ -44,6 +44,20 @@ func TestFormatPanggilanFungsiRapat(t *testing.T) {
 	}
 }
 
+func TestFormatBlokSangatDalam(t *testing.T) {
+	sumber := strings.Repeat("{\n", 1000) + "tulis 1\n" + strings.Repeat("}\n", 1000)
+
+	hasil := format.Format(sumber)
+	if !strings.Contains(hasil, "tulis 1") {
+		t.Fatalf("isi program hilang: %q", hasil[:100])
+	}
+	for _, baris := range strings.Split(hasil, "\n") {
+		if len(baris) > 220 {
+			t.Fatalf("baris terlalu panjang (%d): indentasi tidak dibatasi", len(baris))
+		}
+	}
+}
+
 func TestFormatFungsiAnonimRapat(t *testing.T) {
 	hasil := format.Format("buat f = fungsi (x) { kembali x }\n")
 

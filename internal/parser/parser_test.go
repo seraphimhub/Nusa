@@ -1,6 +1,7 @@
 package parser_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/seraphimhub/Nusa/internal/ast"
@@ -23,6 +24,19 @@ func mustParse(t *testing.T, input string) *ast.Program {
 		t.Fatalf("galat parser tidak terduga: %v", errors)
 	}
 	return program
+}
+
+func TestKedalamanEkspresiDibatasi(t *testing.T) {
+	dalam := 600
+	input := strings.Repeat("(", dalam) + "1" + strings.Repeat(")", dalam)
+
+	_, errors := parseProgram(t, input)
+	if len(errors) == 0 {
+		t.Fatal("ingin galat kedalaman, dapat nol galat")
+	}
+	if !strings.Contains(errors[0], "kedalaman sintaks") {
+		t.Errorf("galat = %q, ingin menyebut kedalaman sintaks", errors[0])
+	}
 }
 
 func TestParseLetAndAssignments(t *testing.T) {

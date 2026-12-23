@@ -4,9 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/seraphimhub/Nusa/internal/ast"
 	"github.com/seraphimhub/Nusa/internal/cek"
 	"github.com/seraphimhub/Nusa/internal/lexer"
 	"github.com/seraphimhub/Nusa/internal/parser"
+	"github.com/seraphimhub/Nusa/internal/token"
 )
 
 // periksa mem-parse dan memeriksa sebuah program Nusa.
@@ -31,6 +33,31 @@ func cariPesan(temuan []cek.Temuan, potongan string) *cek.Temuan {
 		}
 	}
 	return nil
+}
+
+func TestKedalamanASTDibatasi(t *testing.T) {
+	var ekspresi ast.Expression = &ast.IntegerLiteral{
+		Token: token.Token{Type: token.NUMBER, Literal: "1"},
+		Value: 1,
+	}
+	for i := 0; i < 1500; i++ {
+		ekspresi = &ast.PrefixExpression{
+			Token:    token.Token{Type: token.MINUS, Literal: "-"},
+			Operator: "-",
+			Right:    ekspresi,
+		}
+	}
+	program := &ast.Program{Statements: []ast.Statement{
+		&ast.ExpressionStatement{
+			Token:      token.Token{Type: token.MINUS, Literal: "-"},
+			Expression: ekspresi,
+		},
+	}}
+
+	temuan := cek.Periksa(program)
+	if cariPesan(temuan, "terlalu dalam") == nil {
+		t.Fatalf("ingin temuan kedalaman, dapat %v", temuan)
+	}
 }
 
 func TestCekVariabelTidakDitemukan(t *testing.T) {
