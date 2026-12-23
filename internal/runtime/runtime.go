@@ -548,7 +548,68 @@ func (r *Runtime) SetGlobal(name string, obj Object) {
 	if env == nil || env.FindConst(name) {
 		return
 	}
-	env.store[name] = obj
+	env.store[name] = salinDalam(obj)
+}
+
+// salinDalam menyalin daftar dan peta secara mendalam agar nilai yang
+// disuntik host tidak dipakai bersama antar-runtime. Salinan memakai tumpukan
+// eksplisit sehingga struktur yang sangat dalam atau melingkar tetap aman.
+func salinDalam(obj Object) Object {
+	switch obj.(type) {
+	case *List, *Peta:
+	default:
+		return obj
+	}
+
+	type tugas struct{ asal, salinan Object }
+	memo := make(map[Object]Object)
+	var tumpukan []tugas
+
+	var salin func(Object) Object
+	salin = func(o Object) Object {
+		switch o.(type) {
+		case *List, *Peta:
+			if sudah, ok := memo[o]; ok {
+				return sudah
+			}
+			var baru Object
+			switch o.(type) {
+			case *List:
+				baru = &List{}
+			case *Peta:
+				baru = NewPeta()
+			}
+			memo[o] = baru
+			tumpukan = append(tumpukan, tugas{asal: o, salinan: baru})
+			return baru
+		default:
+			return o
+		}
+	}
+
+	akar := salin(obj)
+	for len(tumpukan) > 0 {
+		t := tumpukan[len(tumpukan)-1]
+		tumpukan = tumpukan[:len(tumpukan)-1]
+
+		switch asal := t.asal.(type) {
+		case *List:
+			target := t.salinan.(*List)
+			target.Elements = make([]Object, len(asal.Elements))
+			for i, el := range asal.Elements {
+				target.Elements[i] = salin(el)
+			}
+		case *Peta:
+			target := t.salinan.(*Peta)
+			target.urut = append([]string(nil), asal.urut...)
+			target.entri = make(map[string]PetaEntri, len(asal.entri))
+			for hash, entri := range asal.entri {
+				target.entri[hash] = PetaEntri{Kunci: entri.Kunci, Nilai: salin(entri.Nilai)}
+			}
+		}
+	}
+
+	return akar
 }
 
 // Execute menjalankan program. Nilai kembalian berupa Object: galat

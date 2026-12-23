@@ -309,6 +309,54 @@ func TestExecuteContextTimeout(t *testing.T) {
 	}
 }
 
+func TestSetGlobalMenyalinNilai(t *testing.T) {
+	bersarang := nusa.List(nusa.List(nusa.Number(1)))
+	petaBersarang := nusa.Map(map[string]nusa.Value{
+		"daftar": nusa.List(nusa.Number(1)),
+	})
+
+	tests := []struct {
+		name   string
+		source string
+		global string
+		value  nusa.Value
+	}{
+		{
+			name:   "daftar bersarang",
+			source: "buat d = luar[0]\ntambahkan(d, 2)\ntulis panjang(luar[0])",
+			global: "luar",
+			value:  bersarang,
+		},
+		{
+			name:   "peta bersarang",
+			source: "tambahkan(data[\"daftar\"], 2)\ntulis panjang(data[\"daftar\"])",
+			global: "data",
+			value:  petaBersarang,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			program, err := nusa.Compile(test.source)
+			if err != nil {
+				t.Fatalf("Compile: %v", err)
+			}
+
+			for i := 0; i < 2; i++ {
+				var keluar bytes.Buffer
+				rt := nusa.NewRuntime(&keluar, nil)
+				rt.SetGlobal(test.global, test.value)
+				if err := rt.Execute(program); err != nil {
+					t.Fatalf("Execute ke-%d: %v", i+1, err)
+				}
+				if got := keluar.String(); got != "2\n" {
+					t.Errorf("eksekusi ke-%d: keluaran = %q, ingin %q", i+1, got, "2\n")
+				}
+			}
+		})
+	}
+}
+
 func TestSetGlobalTidakMenimpaKonstanta(t *testing.T) {
 	var out bytes.Buffer
 	rt := nusa.NewRuntime(&out, nil)
