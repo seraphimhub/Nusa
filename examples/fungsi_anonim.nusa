@@ -1,0 +1,26 @@
+# Fungsi anonim
+# =============
+# Fungsi bisa ditulis langsung sebagai nilai, tanpa nama.
+# Ini membuka pola higher-order: fungsi yang menerima atau
+# mengembalikan fungsi lain.
+
+buat sapa = fungsi(nama) {
+    kembali "Halo " + nama
+}
+tulis sapa("Dunia")
+
+# Closure: fungsi dalam memakai variabel dari fungsi luar.
+buat pengali = fungsi(n) {
+    kembali fungsi(x) { kembali x * n }
+}
+buat kaliDua = pengali(2)
+buat kaliSepuluh = pengali(10)
+tulis kaliDua(21)
+tulis kaliSepuluh(21)
+
+# Fungsi sebagai argumen.
+buat terapkan = fungsi(nilai, f) {
+    kembali f(nilai)
+}
+tulis terapkan(5, fungsi(x) { kembali x * x })
+tulis terapkan(5, fungsi(x) { kembali x + 100 })

@@ -1,0 +1,13 @@
+# Argumen baris perintah
+# =====================
+# Variabel 'argumen' berisi daftar teks argumen yang diteruskan setelah
+# nama berkas.
+#
+#   nusa run examples/argumen.nusa satu dua tiga
+#
+# Di REPL atau tanpa argumen, daftarnya kosong.
+
+tulis "Jumlah argumen: " + panjang(argumen)
+untuk a dalam argumen {
+    tulis "- " + a
+}
