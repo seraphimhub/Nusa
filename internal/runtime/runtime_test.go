@@ -541,6 +541,32 @@ tulis benar atau (1 / 0 == 0)
 `, "salah\nbenar")
 }
 
+func TestStrukturMelingkar(t *testing.T) {
+	expectOutput(t, `
+buat a = [1]
+tambahkan(a, a)
+tulis a
+tulis a == a
+
+buat b = [1]
+tambahkan(b, b)
+tulis a == b
+
+buat c = [1, 2]
+tulis a == c
+
+buat p = peta {"x": 1}
+p["diri"] = p
+tulis p
+tulis p == p
+`, `[1, [...]]
+benar
+benar
+salah
+peta{"x": 1, "diri": peta{...}}
+benar`)
+}
+
 func TestEqualityAcrossTypes(t *testing.T) {
 	expectOutput(t, `
 tulis 1 == 1

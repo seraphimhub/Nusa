@@ -74,13 +74,7 @@ func (n *Nil) Inspect() string  { return "kosong" }
 type List struct{ Elements []Object }
 
 func (l *List) Type() ObjectType { return LIST_OBJ }
-func (l *List) Inspect() string {
-	parts := make([]string, len(l.Elements))
-	for i, e := range l.Elements {
-		parts[i] = repr(e)
-	}
-	return "[" + strings.Join(parts, ", ") + "]"
-}
+func (l *List) Inspect() string  { return inspectObj(l) }
 
 // PetaEntri adalah satu pasangan kunci-nilai di dalam peta.
 type PetaEntri struct {
@@ -101,14 +95,7 @@ func NewPeta() *Peta {
 
 func (p *Peta) Type() ObjectType { return PETA_OBJ }
 
-func (p *Peta) Inspect() string {
-	parts := make([]string, 0, len(p.urut))
-	for _, hash := range p.urut {
-		entri := p.entri[hash]
-		parts = append(parts, repr(entri.Kunci)+": "+repr(entri.Nilai))
-	}
-	return "peta{" + strings.Join(parts, ", ") + "}"
-}
+func (p *Peta) Inspect() string { return inspectObj(p) }
 
 // Panjang mengembalikan jumlah entri.
 func (p *Peta) Panjang() int { return len(p.urut) }
@@ -197,10 +184,55 @@ func kunciHash(kunci Object) (string, *Error) {
 // repr menambahkan tanda kutip pada teks di dalam daftar agar batas
 // antar-elemen tetap jelas.
 func repr(obj Object) string {
+	return reprWith(obj, make(map[Object]bool))
+}
+
+// reprWith seperti repr, tetapi membawa penanda siklus agar struktur yang
+// berisi dirinya sendiri tidak ditelusuri tanpa henti.
+func reprWith(obj Object, seen map[Object]bool) string {
 	if s, ok := obj.(*String); ok {
 		return strconv.Quote(s.Value)
 	}
-	return obj.Inspect()
+	return inspectObjWith(obj, seen)
+}
+
+// inspectObj menampilkan nilai dengan deteksi siklus.
+func inspectObj(obj Object) string {
+	return inspectObjWith(obj, make(map[Object]bool))
+}
+
+func inspectObjWith(obj Object, seen map[Object]bool) string {
+	switch o := obj.(type) {
+	case *List:
+		if seen[o] {
+			return "[...]"
+		}
+		seen[o] = true
+		defer delete(seen, o)
+
+		parts := make([]string, len(o.Elements))
+		for i, e := range o.Elements {
+			parts[i] = reprWith(e, seen)
+		}
+		return "[" + strings.Join(parts, ", ") + "]"
+
+	case *Peta:
+		if seen[o] {
+			return "peta{...}"
+		}
+		seen[o] = true
+		defer delete(seen, o)
+
+		parts := make([]string, 0, len(o.urut))
+		for _, hash := range o.urut {
+			entri := o.entri[hash]
+			parts = append(parts, reprWith(entri.Kunci, seen)+": "+reprWith(entri.Nilai, seen))
+		}
+		return "peta{" + strings.Join(parts, ", ") + "}"
+
+	default:
+		return obj.Inspect()
+	}
 }
 
 type ReturnValue struct{ Value Object }
@@ -1487,8 +1519,14 @@ func (r *Runtime) evalBooleanInfixExpression(operator string, left, right bool, 
 	}
 }
 
-// objectsEqual membandingkan nilai, termasuk daftar secara rekursif.
+// objectsEqual membandingkan nilai, termasuk daftar dan peta secara rekursif.
+// Pasangan wadah yang sedang dibandingkan dicatat agar struktur melingkar
+// tidak membuat rekursi tanpa henti.
 func objectsEqual(a, b Object) bool {
+	return objectsEqualWith(a, b, make(map[[2]Object]bool))
+}
+
+func objectsEqualWith(a, b Object, seen map[[2]Object]bool) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
@@ -1517,8 +1555,15 @@ func objectsEqual(a, b Object) bool {
 		if len(av.Elements) != len(bv.Elements) {
 			return false
 		}
+		pasangan := [2]Object{av, bv}
+		if seen[pasangan] {
+			return true
+		}
+		seen[pasangan] = true
+		defer delete(seen, pasangan)
+
 		for i := range av.Elements {
-			if !objectsEqual(av.Elements[i], bv.Elements[i]) {
+			if !objectsEqualWith(av.Elements[i], bv.Elements[i], seen) {
 				return false
 			}
 		}
@@ -1531,13 +1576,20 @@ func objectsEqual(a, b Object) bool {
 		if av.Panjang() != bv.Panjang() {
 			return false
 		}
+		pasangan := [2]Object{av, bv}
+		if seen[pasangan] {
+			return true
+		}
+		seen[pasangan] = true
+		defer delete(seen, pasangan)
+
 		for _, hash := range av.urut {
 			entri := av.entri[hash]
 			nilai, ada, errObj := bv.Ambil(entri.Kunci)
 			if errObj != nil || !ada {
 				return false
 			}
-			if !objectsEqual(entri.Nilai, nilai) {
+			if !objectsEqualWith(entri.Nilai, nilai, seen) {
 				return false
 			}
 		}
