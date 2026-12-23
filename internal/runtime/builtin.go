@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Builtin adalah fungsi yang disediakan runtime.
@@ -50,6 +51,10 @@ func newBuiltins() map[string]*Builtin {
 		newBuiltin("cari", builtinCari),
 		newBuiltin("pisah", builtinPisah),
 		newBuiltin("gabung", builtinGabung),
+		newBuiltin("ganti", builtinGanti),
+		newBuiltin("terdalam", builtinTerdalam),
+		newBuiltin("potong_kiri", builtinPotongKiri),
+		newBuiltin("potong_kanan", builtinPotongKanan),
 		newBuiltin("tambahkan", builtinTambahkan),
 		newBuiltin("hapus", builtinHapus),
 		newBuiltin("urutkan", builtinUrutkan),
@@ -386,6 +391,79 @@ func builtinGabung(args ...Object) Object {
 		}
 	}
 	return &String{Value: strings.Join(parts, separator)}
+}
+
+// ganti(teks, lama, baru) mengganti semua kemunculan 'lama' dengan 'baru'.
+func builtinGanti(args ...Object) Object {
+	if err := needArgs("ganti", args, 3); err != nil {
+		return err
+	}
+
+	text, ok := args[0].(*String)
+	if !ok {
+		return builtinError("ganti() membutuhkan teks pada argumen pertama, mendapat %s", typeName(args[0]))
+	}
+	lama, ok := args[1].(*String)
+	if !ok {
+		return builtinError("ganti() membutuhkan teks yang dicari pada argumen kedua, mendapat %s", typeName(args[1]))
+	}
+	baru, ok := args[2].(*String)
+	if !ok {
+		return builtinError("ganti() membutuhkan teks pengganti pada argumen ketiga, mendapat %s", typeName(args[2]))
+	}
+
+	return &String{Value: strings.ReplaceAll(text.Value, lama.Value, baru.Value)}
+}
+
+// terdalam(teks, bagian) melaporkan apakah 'teks' memuat 'bagian'.
+func builtinTerdalam(args ...Object) Object {
+	if err := needArgs("terdalam", args, 2); err != nil {
+		return err
+	}
+
+	text, ok := args[0].(*String)
+	if !ok {
+		return builtinError("terdalam() membutuhkan teks pada argumen pertama, mendapat %s", typeName(args[0]))
+	}
+	bagian, ok := args[1].(*String)
+	if !ok {
+		return builtinError("terdalam() membutuhkan teks pada argumen kedua, mendapat %s", typeName(args[1]))
+	}
+
+	return &Boolean{Value: strings.Contains(text.Value, bagian.Value)}
+}
+
+// potong_kiri(teks[, karakter]) membuang spasi atau karakter tertentu di awal.
+func builtinPotongKiri(args ...Object) Object {
+	return potongSisi("potong_kiri", strings.TrimLeftFunc, args)
+}
+
+// potong_kanan(teks[, karakter]) membuang spasi atau karakter tertentu di akhir.
+func builtinPotongKanan(args ...Object) Object {
+	return potongSisi("potong_kanan", strings.TrimRightFunc, args)
+}
+
+func potongSisi(nama string, trim func(string, func(rune) bool) string, args []Object) Object {
+	if len(args) != 1 && len(args) != 2 {
+		return builtinError("%s() membutuhkan 1 atau 2 argumen, diberikan %d", nama, len(args))
+	}
+
+	text, ok := args[0].(*String)
+	if !ok {
+		return builtinError("%s() membutuhkan teks pada argumen pertama, mendapat %s", nama, typeName(args[0]))
+	}
+
+	if len(args) == 1 {
+		return &String{Value: trim(text.Value, unicode.IsSpace)}
+	}
+
+	karakter, ok := args[1].(*String)
+	if !ok {
+		return builtinError("%s() membutuhkan teks pada argumen kedua, mendapat %s", nama, typeName(args[1]))
+	}
+	return &String{Value: trim(text.Value, func(r rune) bool {
+		return strings.ContainsRune(karakter.Value, r)
+	})}
 }
 
 func builtinTambahkan(args ...Object) Object {

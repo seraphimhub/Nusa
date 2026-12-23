@@ -590,6 +590,26 @@ benar
 3`)
 }
 
+func TestTextBuiltins(t *testing.T) {
+	expectOutput(t, `
+tulis ganti("a-b-c", "-", "+")
+tulis ganti("nusa", "a", "aa")
+tulis terdalam("Halo Dunia", "Dunia")
+tulis terdalam("Halo", "dunia")
+tulis "[" + potong_kiri("   halo") + "]"
+tulis "[" + potong_kanan("halo   ") + "]"
+tulis "[" + potong_kiri("xxhalo", "x") + "]"
+tulis "[" + potong_kanan("haloxx", "x") + "]"
+`, `a+b+c
+nusaa
+benar
+salah
+[halo]
+[halo]
+[halo]
+[halo]`)
+}
+
 func TestPilihStatement(t *testing.T) {
 	expectOutput(t, `
 pilih 3 {
