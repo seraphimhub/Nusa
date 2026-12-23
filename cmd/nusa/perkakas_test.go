@@ -34,6 +34,29 @@ func TestCekVariabelTakTerdefinisi(t *testing.T) {
 	}
 }
 
+func TestCekGlobalDisuntik(t *testing.T) {
+	path := writeProgram(t, "template.nusa", "tulis \"Halo \" + nama\n")
+
+	code, output := captureRun(t, "cek", path)
+	if code != 1 || !strings.Contains(output, "tidak ditemukan") {
+		t.Fatalf("tanpa --global: code=%d output=%q", code, output)
+	}
+
+	code, output = captureRun(t, "cek", "--global", "nama", path)
+	if code != 0 {
+		t.Fatalf("dengan --global: code=%d output=%q", code, output)
+	}
+}
+
+func TestCekArgumenDikenali(t *testing.T) {
+	path := writeProgram(t, "arg.nusa", "tulis panjang(argumen)\n")
+
+	code, output := captureRun(t, "cek", path)
+	if code != 0 {
+		t.Fatalf("exit code = %d, ingin 0; output: %s", code, output)
+	}
+}
+
 func TestCekGalatParsing(t *testing.T) {
 	path := writeProgram(t, "salah.nusa", "buat = 5\n")
 

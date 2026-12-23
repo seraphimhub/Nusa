@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/seraphimhub/Nusa/internal/cek"
 	"github.com/seraphimhub/Nusa/internal/lexer"
@@ -11,9 +12,39 @@ import (
 	"github.com/seraphimhub/Nusa/internal/parser"
 )
 
+// parseCekArgs memisahkan opsi --global dari daftar berkas yang diperiksa.
+// Opsi --global menandai variabel yang disuntik host sehingga tidak
+// dilaporkan sebagai variabel tak terdefinisi.
+func parseCekArgs(args []string) (files []string, globals []string, ok bool) {
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--global", args[i] == "-g":
+			if i+1 >= len(args) {
+				fmt.Fprintln(os.Stderr, "opsi", args[i], "membutuhkan nama variabel")
+				return nil, nil, false
+			}
+			i++
+			globals = append(globals, args[i])
+		case strings.HasPrefix(args[i], "--global="):
+			globals = append(globals, strings.TrimPrefix(args[i], "--global="))
+		case strings.HasPrefix(args[i], "-"):
+			fmt.Fprintln(os.Stderr, "opsi tidak dikenal:", args[i])
+			return nil, nil, false
+		default:
+			files = append(files, args[i])
+		}
+	}
+
+	if len(files) == 0 {
+		fmt.Fprintln(os.Stderr, "pakai: nusa cek [--global nama] <file.nusa> [file.nusa ...]")
+		return nil, nil, false
+	}
+	return files, globals, true
+}
+
 // cekFiles menjalankan pemeriksa statis pada setiap berkas yang diberikan.
 // Exit code 1 bila ditemukan galat; peringatan saja tetap exit code 0.
-func cekFiles(filenames []string) int {
+func cekFiles(filenames []string, globals []string) int {
 	adaGalat := false
 
 	for _, filename := range filenames {
@@ -38,7 +69,8 @@ func cekFiles(filenames []string) int {
 		}
 
 		temuan := cek.PeriksaDengan(program, cek.Opsi{
-			Impor: resolverImpor(filename),
+			Impor:  resolverImpor(filename),
+			Global: globals,
 		})
 		if len(temuan) == 0 {
 			fmt.Printf("%s: tidak ada temuan\n", filename)

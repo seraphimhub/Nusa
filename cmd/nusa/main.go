@@ -55,11 +55,11 @@ func run(args []string) int {
 		}
 		return dumpTokens(args[1])
 	case "cek", "check":
-		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, "pakai: nusa cek <file.nusa> [file.nusa ...]")
+		files, globals, ok := parseCekArgs(args[1:])
+		if !ok {
 			return 1
 		}
-		return cekFiles(args[1:])
+		return cekFiles(files, globals)
 	case "fmt", "format":
 		return runFmt(args[1:])
 	case "uji", "test":
@@ -420,6 +420,8 @@ PENGGUNAAN:
   nusa <file>         Singkatan untuk 'nusa run <file>'
   nusa repl           Mode interaktif REPL (mendukung input multi-baris)
   nusa cek <file>     Pemeriksaan statis (tipe, variabel tak terdefinisi)
+  nusa cek [--global nama] <file> [file ...]
+                      Periksa dengan variabel yang disuntik host
   nusa fmt <file>     Format kode (komentar tetap terjaga)
   nusa uji <file>     Jalankan blok uji pada file
   nusa ast <file>     Tampilkan pohon sintaks (AST)

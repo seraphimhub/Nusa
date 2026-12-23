@@ -105,6 +105,9 @@ type Opsi struct {
 	// variabel tak terdefinisi. Bila nil, impor tidak bisa diselesaikan
 	// sehingga nama dari impor tidak diperiksa.
 	Impor func(path string) ([]string, error)
+	// Global berisi nama variabel yang disuntik host dari luar program,
+	// misalnya lewat Runtime.SetGlobal. Nama ini dianggap sudah ada.
+	Global []string
 }
 
 // Pemeriksa menelusuri program dan mengumpulkan temuan.
@@ -134,6 +137,11 @@ func Periksa(program *ast.Program) []Temuan {
 func PeriksaDengan(program *ast.Program, opsi Opsi) []Temuan {
 	builtins := make(map[string]bool)
 	for _, nama := range runtime.BuiltinNames() {
+		builtins[nama] = true
+	}
+	// 'argumen' selalu disediakan CLI saat menjalankan skrip.
+	builtins["argumen"] = true
+	for _, nama := range opsi.Global {
 		builtins[nama] = true
 	}
 
