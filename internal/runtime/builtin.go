@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"math/rand"
 	"os"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -71,6 +73,9 @@ func newBuiltins() map[string]*Builtin {
 		newBuiltin("dari_json", dariJson),
 		newBuiltin("baca_file", bacaFile),
 		newBuiltin("tulis_file", tulisFile),
+		newBuiltin("baca_env", builtinBacaEnv),
+		newBuiltin("waktu_sekarang", builtinWaktuSekarang),
+		newBuiltin("acak", builtinAcak),
 	}
 
 	builtins := make(map[string]*Builtin, len(list))
@@ -794,8 +799,60 @@ func tulisFile(args ...Object) Object {
 		return builtinError("tulis_file() membutuhkan string (content) pada argumen kedua, mendapat %s", typeName(args[1]))
 	}
 
-	os.WriteFile(filePath.Value, []byte(content.Value), 0644)
+	if err := os.WriteFile(filePath.Value, []byte(content.Value), 0o644); err != nil {
+		return builtinError("tulis_file() gagal menulis file %s: %v", filePath.Value, err)
+	}
 	return &Integer{Value: 1}
+}
+
+// bacaEnv membaca variabel lingkungan. Argumen kedua opsional menjadi nilai
+// bawaan bila variabel kosong.
+func builtinBacaEnv(args ...Object) Object {
+	if len(args) != 1 && len(args) != 2 {
+		return builtinError("baca_env() membutuhkan 1 atau 2 argumen, diberikan %d", len(args))
+	}
+
+	nama, ok := args[0].(*String)
+	if !ok {
+		return builtinError("baca_env() membutuhkan teks (nama variabel), mendapat %s", typeName(args[0]))
+	}
+
+	nilai := os.Getenv(nama.Value)
+	if nilai == "" && len(args) == 2 {
+		bawaan, ok := args[1].(*String)
+		if !ok {
+			return builtinError("baca_env() membutuhkan teks sebagai nilai bawaan, mendapat %s", typeName(args[1]))
+		}
+		nilai = bawaan.Value
+	}
+	return &String{Value: nilai}
+}
+
+// waktuSekarang mengembalikan waktu saat ini dalam detik Unix.
+func builtinWaktuSekarang(args ...Object) Object {
+	if err := needArgs("waktu_sekarang", args, 0); err != nil {
+		return err
+	}
+	return &Integer{Value: time.Now().Unix()}
+}
+
+// acak() menghasilkan desimal [0, 1), acak(n) menghasilkan angka [0, n).
+func builtinAcak(args ...Object) Object {
+	switch len(args) {
+	case 0:
+		return &Float{Value: rand.Float64()}
+	case 1:
+		batas, err := intArg("acak", args[0])
+		if err != nil {
+			return err
+		}
+		if batas <= 0 {
+			return builtinError("acak() membutuhkan batas lebih besar dari nol, mendapat %d", batas)
+		}
+		return &Integer{Value: rand.Int63n(batas)}
+	default:
+		return builtinError("acak() membutuhkan 0 atau 1 argumen, diberikan %d", len(args))
+	}
 }
 
 // --- Bantuan ---

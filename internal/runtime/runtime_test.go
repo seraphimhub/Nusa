@@ -608,6 +608,24 @@ tulis terapkan(fungsi(x) { kembali x * x }, 6)
 36`)
 }
 
+func TestSystemBuiltins(t *testing.T) {
+	t.Setenv("NUSA_UJI", "halo")
+
+	expectOutput(t, `
+tulis baca_env("NUSA_UJI")
+tulis baca_env("NUSA_TIDAK_ADA", "bawaan")
+tulis tipe(waktu_sekarang())
+buat n = acak(10)
+tulis n >= 0 dan n < 10
+buat f = acak()
+tulis f >= 0.0 dan f < 1.0
+`, `halo
+bawaan
+angka
+benar
+benar`)
+}
+
 func TestTextBuiltins(t *testing.T) {
 	expectOutput(t, `
 tulis ganti("a-b-c", "-", "+")
