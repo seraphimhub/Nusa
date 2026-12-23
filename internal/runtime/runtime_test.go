@@ -48,6 +48,20 @@ func executeWithLimits(t *testing.T, source string, limits runtime.Limits) (stri
 	return out.String(), result
 }
 
+func TestKedalamanInspectDibatasi(t *testing.T) {
+	keluar, result := execute(t, `
+buat x = 1
+ulang 2000 { x = [x] }
+tulis x
+`)
+	if result != nil {
+		t.Fatalf("eksekusi gagal: %v", result)
+	}
+	if !strings.Contains(keluar, "...") {
+		t.Errorf("keluaran tidak memuat penanda batas kedalaman")
+	}
+}
+
 func TestOverflowAngkaBulat(t *testing.T) {
 	tests := []struct {
 		name   string

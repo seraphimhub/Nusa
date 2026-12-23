@@ -186,24 +186,32 @@ func kunciHash(kunci Object) (string, *Error) {
 // repr menambahkan tanda kutip pada teks di dalam daftar agar batas
 // antar-elemen tetap jelas.
 func repr(obj Object) string {
-	return reprWith(obj, make(map[Object]bool))
+	return reprWith(obj, make(map[Object]bool), 0)
 }
+
+// maxKedalamanTelusur membatasi rekursi saat menampilkan atau membandingkan
+// nilai yang bersarang sangat dalam.
+const maxKedalamanTelusur = 1000
 
 // reprWith seperti repr, tetapi membawa penanda siklus agar struktur yang
 // berisi dirinya sendiri tidak ditelusuri tanpa henti.
-func reprWith(obj Object, seen map[Object]bool) string {
+func reprWith(obj Object, seen map[Object]bool, depth int) string {
 	if s, ok := obj.(*String); ok {
 		return strconv.Quote(s.Value)
 	}
-	return inspectObjWith(obj, seen)
+	return inspectObjWith(obj, seen, depth)
 }
 
 // inspectObj menampilkan nilai dengan deteksi siklus.
 func inspectObj(obj Object) string {
-	return inspectObjWith(obj, make(map[Object]bool))
+	return inspectObjWith(obj, make(map[Object]bool), 0)
 }
 
-func inspectObjWith(obj Object, seen map[Object]bool) string {
+func inspectObjWith(obj Object, seen map[Object]bool, depth int) string {
+	if depth > maxKedalamanTelusur {
+		return "..."
+	}
+
 	switch o := obj.(type) {
 	case *List:
 		if seen[o] {
@@ -214,7 +222,7 @@ func inspectObjWith(obj Object, seen map[Object]bool) string {
 
 		parts := make([]string, len(o.Elements))
 		for i, e := range o.Elements {
-			parts[i] = reprWith(e, seen)
+			parts[i] = reprWith(e, seen, depth+1)
 		}
 		return "[" + strings.Join(parts, ", ") + "]"
 
@@ -228,7 +236,7 @@ func inspectObjWith(obj Object, seen map[Object]bool) string {
 		parts := make([]string, 0, len(o.urut))
 		for _, hash := range o.urut {
 			entri := o.entri[hash]
-			parts = append(parts, reprWith(entri.Kunci, seen)+": "+reprWith(entri.Nilai, seen))
+			parts = append(parts, reprWith(entri.Kunci, seen, depth+1)+": "+reprWith(entri.Nilai, seen, depth+1))
 		}
 		return "peta{" + strings.Join(parts, ", ") + "}"
 
@@ -1705,10 +1713,13 @@ func (r *Runtime) evalBooleanInfixExpression(operator string, left, right bool, 
 // Pasangan wadah yang sedang dibandingkan dicatat agar struktur melingkar
 // tidak membuat rekursi tanpa henti.
 func objectsEqual(a, b Object) bool {
-	return objectsEqualWith(a, b, make(map[[2]Object]bool))
+	return objectsEqualWith(a, b, make(map[[2]Object]bool), 0)
 }
 
-func objectsEqualWith(a, b Object, seen map[[2]Object]bool) bool {
+func objectsEqualWith(a, b Object, seen map[[2]Object]bool, depth int) bool {
+	if depth > maxKedalamanTelusur {
+		return false
+	}
 	if a == nil || b == nil {
 		return a == b
 	}
@@ -1745,7 +1756,7 @@ func objectsEqualWith(a, b Object, seen map[[2]Object]bool) bool {
 		defer delete(seen, pasangan)
 
 		for i := range av.Elements {
-			if !objectsEqualWith(av.Elements[i], bv.Elements[i], seen) {
+			if !objectsEqualWith(av.Elements[i], bv.Elements[i], seen, depth+1) {
 				return false
 			}
 		}
@@ -1771,7 +1782,7 @@ func objectsEqualWith(a, b Object, seen map[[2]Object]bool) bool {
 			if errObj != nil || !ada {
 				return false
 			}
-			if !objectsEqualWith(entri.Nilai, nilai, seen) {
+			if !objectsEqualWith(entri.Nilai, nilai, seen, depth+1) {
 				return false
 			}
 		}
