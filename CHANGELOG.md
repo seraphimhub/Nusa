@@ -8,18 +8,36 @@ annotated tag `vX.Y.Z` serta GitHub Release. Prosedur rilis ada di
 
 ## [Belum dirilis]
 
+### Ditambahkan
+
+- `ExecuteContext` pada API Go dan runtime untuk membatalkan eksekusi lewat
+  `context.Context`, misalnya dengan timeout.
+- Batas ukuran `MaxStringLen`, `MaxListLen`, dan `MaxMapLen` pada `Limits`
+  beserta nilai bawaannya.
+
 ### Diubah
 
 - `dari_json` kini menjadi alias `urai_json` (teks JSON menjadi nilai Nusa).
   Sebelumnya `dari_json` terdaftar ke fungsi yang sama dengan `ke_json`
   (nilai Nusa menjadi teks JSON). Kode yang memakai `dari_json` untuk
   serialisasi harus beralih ke `ke_json`.
+- Modul yang diimpor kini berbagi batas, anggaran langkah, kedalaman,
+  konteks, stream masukan, dan prompt dengan runtime induk.
 
 ### Diperbaiki
 
+- Daftar atau peta yang berisi dirinya sendiri tidak lagi membuat proses
+  kehabisan tumpukan saat ditampilkan atau dibandingkan.
+- Kedalaman sintaks dibatasi pada parser dan pemeriksa; indentasi pemformat
+  juga dibatasi untuk blok yang sangat dalam.
+- `SetGlobal` tidak lagi menimpa konstanta global.
+- Nilai daftar dan peta yang disuntik lewat `SetGlobal` disalin secara
+  mendalam sehingga mutasi pada satu runtime tidak terlihat di runtime lain.
 - Operasi angka bulat (`+`, `-`, `*`, `/`, dan negasi) kini menghasilkan galat
   saat melewati jangkauan `int64`, bukan berputar diam-diam. `urai_json` juga
   menolak bilangan bulat JSON yang di luar jangkauan alih-alih membulatkannya.
+- Komentar `EnableModules` kini menjelaskan bahwa cache modul hanya berlaku
+  selama satu runtime.
 
 ## [1.3.0] - 2026-12-23
 
