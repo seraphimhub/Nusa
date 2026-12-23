@@ -71,6 +71,9 @@ func newBuiltins() map[string]*Builtin {
 		newBuiltin("rentang", builtinRentang),
 		newBuiltinKonteks("kudiag", builtinKudiag),
 		newBuiltin("dari_json", dariJson),
+		newBuiltin("ke_json", dariJson),
+		newBuiltin("urai_json", uraiJson),
+		newBuiltin("html_escape", builtinHTMLEscape),
 		newBuiltin("baca_file", bacaFile),
 		newBuiltin("tulis_file", tulisFile),
 		newBuiltin("baca_env", builtinBacaEnv),
@@ -751,20 +754,167 @@ func builtinKudiag(r *Runtime, args ...Object) Object {
 }
 
 func dariJson(args ...Object) Object {
-	if err := needArgs("dari_json", args, 1); err != nil {
+	if err := needArgs("ke_json", args, 1); err != nil {
 		return err
 	}
 
-	peta, ok := args[0].(*Peta)
-	if !ok {
-		return builtinError("dari_json() membutuhkan peta, mendapat %s", typeName(args[0]))
+	data, errObj := objekKeJSON(args[0], 0)
+	if errObj != nil {
+		return errObj
 	}
 
-	obj, err := json.Marshal(peta)
+	obj, err := json.Marshal(data)
 	if err != nil {
-		return builtinError("dari_json() gagal mengubah peta ke JSON: %v", err)
+		return builtinError("ke_json() gagal mengubah nilai ke JSON: %v", err)
 	}
 	return &String{Value: string(obj)}
+}
+
+// objekKeJSON mengubah objek runtime Nusa menjadi nilai yang bisa
+// di-encoding json. Kedalaman dibatasi agar struktur melingkar tidak membuat
+// proses kehabisan tumpukan.
+func objekKeJSON(obj Object, depth int) (interface{}, *Error) {
+	if depth > 100 {
+		return nil, builtinError("ke_json() gagal: struktur terlalu dalam atau melingkar")
+	}
+
+	switch o := obj.(type) {
+	case *Nil:
+		return nil, nil
+	case *String:
+		return o.Value, nil
+	case *Integer:
+		return o.Value, nil
+	case *Float:
+		return o.Value, nil
+	case *Boolean:
+		return o.Value, nil
+	case *List:
+		hasil := make([]interface{}, len(o.Elements))
+		for i, el := range o.Elements {
+			v, errObj := objekKeJSON(el, depth+1)
+			if errObj != nil {
+				return nil, errObj
+			}
+			hasil[i] = v
+		}
+		return hasil, nil
+	case *Peta:
+		hasil := make(map[string]interface{}, o.Panjang())
+		for _, hash := range o.urut {
+			entri := o.entri[hash]
+			kunci := entri.Kunci.Inspect()
+			if s, ok := entri.Kunci.(*String); ok {
+				kunci = s.Value
+			}
+			v, errObj := objekKeJSON(entri.Nilai, depth+1)
+			if errObj != nil {
+				return nil, errObj
+			}
+			hasil[kunci] = v
+		}
+		return hasil, nil
+	default:
+		return nil, builtinError("ke_json() tidak bisa mengubah %s menjadi JSON", typeName(obj))
+	}
+}
+
+// uraiJson mengubah teks JSON menjadi nilai Nusa: peta, daftar, teks, angka,
+// desimal, logika, atau kosong.
+func uraiJson(args ...Object) Object {
+	if err := needArgs("urai_json", args, 1); err != nil {
+		return err
+	}
+
+	teks, ok := args[0].(*String)
+	if !ok {
+		return builtinError("urai_json() membutuhkan teks JSON, mendapat %s", typeName(args[0]))
+	}
+
+	dec := json.NewDecoder(strings.NewReader(teks.Value))
+	dec.UseNumber()
+	var data interface{}
+	if err := dec.Decode(&data); err != nil {
+		return builtinError("urai_json() gagal mengurai JSON: %v", err)
+	}
+
+	obj, errObj := jsonKeObjek(data)
+	if errObj != nil {
+		return errObj
+	}
+	return obj
+}
+
+// jsonKeObjek mengubah nilai hasil encoding/json menjadi objek runtime Nusa.
+func jsonKeObjek(data interface{}) (Object, *Error) {
+	switch v := data.(type) {
+	case nil:
+		return &Nil{}, nil
+	case bool:
+		return &Boolean{Value: v}, nil
+	case string:
+		return &String{Value: v}, nil
+	case json.Number:
+		if n, err := v.Int64(); err == nil {
+			return &Integer{Value: n}, nil
+		}
+		f, err := v.Float64()
+		if err != nil {
+			return nil, builtinError("urai_json() angka tidak valid: %v", err)
+		}
+		return &Float{Value: f}, nil
+	case []interface{}:
+		elemen := make([]Object, len(v))
+		for i, item := range v {
+			obj, errObj := jsonKeObjek(item)
+			if errObj != nil {
+				return nil, errObj
+			}
+			elemen[i] = obj
+		}
+		return &List{Elements: elemen}, nil
+	case map[string]interface{}:
+		peta := NewPeta()
+		kunci := make([]string, 0, len(v))
+		for k := range v {
+			kunci = append(kunci, k)
+		}
+		sort.Strings(kunci)
+		for _, k := range kunci {
+			obj, errObj := jsonKeObjek(v[k])
+			if errObj != nil {
+				return nil, errObj
+			}
+			if errObj := peta.Set(&String{Value: k}, obj); errObj != nil {
+				return nil, errObj
+			}
+		}
+		return peta, nil
+	default:
+		return nil, builtinError("urai_json() tipe JSON tidak dikenal: %T", data)
+	}
+}
+
+// htmlEscape mengganti karakter khusus HTML agar teks pengguna tidak bisa
+// menyisipkan tag atau skrip.
+var htmlEscape = strings.NewReplacer(
+	"&", "&amp;",
+	"<", "&lt;",
+	">", "&gt;",
+	`"`, "&quot;",
+	"'", "&#39;",
+)
+
+func builtinHTMLEscape(args ...Object) Object {
+	if err := needArgs("html_escape", args, 1); err != nil {
+		return err
+	}
+
+	teks, ok := args[0].(*String)
+	if !ok {
+		return builtinError("html_escape() membutuhkan teks, mendapat %s", typeName(args[0]))
+	}
+	return &String{Value: htmlEscape.Replace(teks.Value)}
 }
 
 func bacaFile(args ...Object) Object {

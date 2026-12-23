@@ -608,6 +608,21 @@ tulis terapkan(fungsi(x) { kembali x * x }, 6)
 36`)
 }
 
+func TestJSONAndHTML(t *testing.T) {
+	expectOutput(t, `
+buat data = urai_json("{\"nama\":\"Budi\",\"umur\":17,\"skor\":2.5,\"aktif\":true,\"nilai\":[1,2,3],\"kosong\":null}")
+tulis data["nama"] + " " + data["umur"] + " " + data["skor"] + " " + data["aktif"]
+tulis data["nilai"][2]
+tulis tipe(data["kosong"])
+tulis ke_json(peta {"a": 1, "b": [benar, kosong]})
+tulis html_escape("<b>Halo & 'Dunia' \"x\"</b>")
+`, `Budi 17 2.5 benar
+3
+kosong
+{"a":1,"b":[true,null]}
+&lt;b&gt;Halo &amp; &#39;Dunia&#39; &quot;x&quot;&lt;/b&gt;`)
+}
+
 func TestSystemBuiltins(t *testing.T) {
 	t.Setenv("NUSA_UJI", "halo")
 
