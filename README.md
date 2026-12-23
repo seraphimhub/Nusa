@@ -38,7 +38,7 @@ pemrograman sekaligus dipakai untuk skrip kecil sehari-hari.
 - **Perkakas**: `nusa cek` (pemeriksaan statis), `nusa fmt` (format kode),
   `nusa uji` (penjalur uji), `nusa ast`, dan `nusa token`.
 - **Pesan galat berbahasa Indonesia** dengan nomor baris dan cuplikan sumber.
-- **148 test** (lexer, parser, runtime, CLI, host web, dan fuzz) tanpa
+- **151 test** (lexer, parser, runtime, CLI, host web, dan fuzz) tanpa
   dependensi luar.
 
 ## Instalasi
